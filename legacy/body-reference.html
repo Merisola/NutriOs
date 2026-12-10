@@ -1,0 +1,120 @@
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><div class="logo">✳</div><span>nutri<span style="color:#6d956f">OS</span></span></div>
+  <div class="profile"><div class="avatar">M</div><div><strong>Your space</strong><small>Personal nutrition</small></div></div>
+  <div class="navlabel">WORKSPACE</div>
+  <nav>
+    <button class="active" data-page="overview"><span>⌂</span><span class="navtext">Overview</span></button>
+    <button data-page="kitchen"><span>⌕</span><span class="navtext">Kitchen</span></button>
+    <button data-page="diary"><span>▤</span><span class="navtext">Food diary</span></button>
+    <button data-page="insights"><span>⌁</span><span class="navtext">Insights</span></button>
+    <button data-page="vitamins"><span>✚</span><span class="navtext">Vitamins</span></button>
+    <button data-page="planner"><span>◷</span><span class="navtext">Meal planner</span></button>
+    <button data-page="progress"><span>▥</span><span class="navtext">Progress</span></button>
+  </nav>
+  <div class="navlabel">SYSTEM</div>
+  <nav><button data-page="settings" aria-label="Preferences"><span>⚙</span><span class="navtext">Preferences</span></button></nav>
+  <div class="aside-note">“Progress is a pattern, not a perfect day.”<br><br><b>Your workspace</b><br>Rough estimates, not medical advice.</div>
+</aside>
+<main>
+  <div class="topbar"><div><div class="eyebrow" id="today">WEDNESDAY · DECEMBER 10</div><h1 id="pageTitle">Your day, in perspective.</h1></div><div style="display:flex;gap:8px;align-items:center"><div class="datepill">◷ &nbsp; Today</div><button class="gear" aria-label="Settings" onclick="navigate('settings')">⚙</button></div></div>
+
+  <section class="page active" id="overview"><div class="card" style="margin-bottom:18px;cursor:pointer" role="button" tabindex="0" onclick="editMotto()" title="Edit motto"><i id="motto" style="font:italic 18px Georgia,serif"></i> ✎</div>
+    <div class="grid">
+      <div class="stack">
+        <div class="hero">
+          <div class="eyebrow">DAILY NUTRITION SNAPSHOT</div><h2>Steady energy starts here.</h2><p>A flexible guide, not a pass/fail score.</p>
+          <div class="hero-row">
+            <div class="ring" id="ring"><div class="ringtext"><b id="proteinPct">62%</b><small>PROTEIN GOAL</small></div></div>
+            <div class="macro-list">
+              <div><div class="macro-top"><span>Protein</span><b id="proteinText">62 / 100 g</b></div><div class="bar"><i id="proteinBar" style="width:62%"></i></div></div>
+              <div><div class="macro-top"><span>Carbohydrates</span><b id="carbText"></b></div><div class="bar"><i id="carbBar"></i></div></div>
+              <div><div class="macro-top"><span>Fat</span><b id="fatText"></b></div><div class="bar"><i id="fatBar"></i></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">ZERO-FRICTION CAPTURE</div><div class="fastbox"></div><h2>What did you eat?</h2></div><span style="font-size:22px">✳</span></div>
+          <div class="capture"><div class="pills" id="slotPills" style="margin:0 0 10px"><button class="pill" onclick="setSlot('Breakfast')">🍳 Breakfast</button><button class="pill" onclick="setSlot('Lunch')">🥘 Lunch</button><button class="pill" onclick="setSlot('Dinner')">🍲 Dinner</button><button class="pill" onclick="setSlot('Snack')">🍎 Snack</button></div>
+            <div class="pills picker" data-for="foodInput" style="margin:0 0 8px"></div><div class="portion"></div><textarea id="foodInput" placeholder="Quick add: two eggs, a piece of kita… (Enter = quick add · button = details & recipe)"></textarea>
+            <div class="capture-actions"><div style="display:flex;gap:7px"><button class="btn" id="addBtn" onclick="openAdd()">＋ Add entry</button></div><label class="btn ghost" id="photoLbl" for="photoInput">▧ Add photo</label><input id="photoInput" type="file" accept="image/*" hidden onchange="photoSelected(this)"></div>
+          </div>
+          <div class="pills"><button class="pill" onclick="useText('Two eggs and a piece of kita')">🍳 Breakfast usual</button><button class="pill" onclick="useText('Misir wot, gomen and injera')">🥘 Ethiopian lunch</button><button class="pill" onclick="useText('Greek yoghurt and fruit')">🥣 Quick snack</button></div>
+          <div class="section-title"><h2>Today's food timeline</h2><button class="link" onclick="navigate('diary')">Full diary ↗</button></div>
+          <div id="mealList"></div>
+        </div>
+        <div class="card"><div class="eyebrow">VITAMINS & MINERALS</div><h2>Running low</h2><div id="vitShort"></div><button class="link" onclick="navigate('vitamins')">See all vitamins</button></div>
+<div class="card">
+          <div class="cardhead"><div><div class="eyebrow">WEEKLY MOMENTUM</div><h2>Protein consistency</h2></div><span class="tag" id="weekTag"></span></div>
+          <div class="chart" id="chart"></div>
+          <p class="muted" style="font-size:11px;margin:12px 0 0">A rolling view helps reveal consistency without overreacting to one day.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="cardhead"><div><div class="eyebrow">YOUR TREE</div><h2 id="treeTitle"></h2></div><span class="tag" id="treeTag"></span></div><div id="tree"></div><p class="muted" id="treeNote" style="font-size:11px;margin:6px 0 0"></p></div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">BODY & RECOVERY</div><h2>Your trendline</h2></div><button class="link" onclick="navigate('insights')">Details ↗</button></div>
+          <div class="kpis"><div class="kpi"><small>Weight</small><b id="wNow">—</b><em id="wChg"></em></div><div class="kpi"><small>To goal</small><b id="wGoal">—</b><em id="wGoalNote"></em></div><div class="kpi tap" role="button" tabindex="0" title="Tap to add 250 ml" onclick="addWater()" onkeydown="if(event.key==='Enter')addWater()"><small>Hydration</small><b><span id="waterV"></span><small> L</small></b><em>Tap +0.25 L</em></div></div>
+          <div id="wk" class="wk"></div><div class="addrow"><input id="wDate" type="date" aria-label="Date of weigh-in"><input id="wIn" type="number" step="0.1" placeholder="Weight (kg)" onkeydown="if(event.key==='Enter')logWeight()"><button class="btn" onclick="logWeight()">Log weight</button></div><svg id="wSpark" viewBox="0 0 300 60" style="width:100%;height:60px;margin-top:12px"></svg><p class="muted" style="font-size:10px;margin:8px 0 0">One reading is noisy. Follow the trend, not a single day.</p>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">AI DIET AUDITOR</div><h2>One useful observation</h2></div><span>✧</span></div>
+          <p id="scoreLine" style="margin:0 0 12px;font-size:12px;font-weight:700"></p><div class="insight"><div class="symbol">💡</div><div><b id="auditTitle">Your afternoon may need a stronger anchor.</b><p id="auditText">On sample days with a low-protein breakfast, afternoon snacking appeared more often. Try adding yoghurt, eggs or beans and compare how your hunger feels.</p></div></div>
+          <button class="btn secondary" style="margin-top:13px;width:100%" onclick="runAudit()">Quick audit (instant)</button><button class="btn" id="helperBtn" style="margin-top:8px;width:100%" onclick="askHelper()">✧ Ask my eating helper (Claude)</button><div id="helperOut" style="margin-top:10px;font-size:12px;white-space:pre-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">TONIGHT'S SUGGESTION</div><h2>Dinner, made easier</h2></div><span>🥗</span></div>
+          <div class="meal" style="border:0"><div class="foodicon">🍲</div><div class="mealinfo"><b>Shiro + gomen + injera</b><small>Balanced, familiar, satisfying</small></div></div>
+          <div class="planrow"><span>Estimated protein</span><b>20–25 g</b></div><div class="planrow"><span>Prep time</span><b>15–20 min</b></div>
+          <button class="btn" style="width:100%;margin-top:13px" onclick="setDinner()">Add to dinner plan</button>
+        </div>
+        <div class="card">
+          <div class="cardhead"><h2>Quick check-in</h2><span class="muted">After your meal</span></div>
+          <div class="muted" style="font-size:11px;margin-bottom:8px">How is your energy right now?</div>
+          <div class="pills" id="energyPills"><button class="pill" onclick="selectPill(this)">😴 Low</button><button class="pill selected" onclick="selectPill(this)">🙂 Steady</button><button class="pill" onclick="selectPill(this)">⚡ High</button></div>
+          <div class="muted" style="font-size:11px;margin:14px 0 7px">What shaped this meal?</div>
+          <div class="pills" id="reasonPills"><button class="pill selected" onclick="selectPill(this)">Fuel</button><button class="pill" onclick="selectPill(this)">Craving</button><button class="pill" onclick="selectPill(this)">Social</button><button class="pill" onclick="selectPill(this)">Stress</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="diary">
+    <div class="card"><div class="cardhead"><div><div class="eyebrow">YOUR FOOD RECORD</div><h2>Food diary</h2></div><button class="btn" onclick="quickLog()">＋ Quick log</button></div><div id="diaryContent"></div></div>
+  </section>
+  <section class="page" id="insights">
+    <div class="grid">
+      <div class="stack">
+        <div class="card"><div class="eyebrow">PATTERNS, NOT JUDGMENT</div><h2 style="margin:5px 0 15px">What your habits might be telling you</h2><div class="insight"><div class="symbol">🧩</div><div><b>Breakfast protein and afternoon hunger</b><p>Compare breakfast composition with your 3–5 PM hunger and snack logs over several weeks. Correlation is a clue, not proof of cause.</p></div></div><div class="planrow"><span>Protein hit rate</span><b id="hitRate"></b></div><div class="planrow"><span>Meals logged today</span><b id="mealN"></b></div><div class="planrow"><span>Energy check-ins</span><b id="checkins"></b></div></div>
+        <div class="card"><div class="eyebrow">QUALITY & VARIETY</div><h2 style="margin:5px 0 14px">Nourishment signals</h2><div class="kpis"><div class="kpi"><small>Health score</small><b id="hs">—</b><em id="hsNote"></em></div><div class="kpi"><small>Plant foods</small><b id="plantN">—</b><em>today</em></div><div class="kpi"><small>Low-value</small><b id="lowN">—</b><em id="lowNote"></em></div></div><p class="muted" style="font-size:11px">Scores should support useful choices, not label foods as “good”, “bad” or inherently fattening.</p></div>
+      </div>
+      <div class="stack"><div class="card"><div class="eyebrow">EATING PATTERN, 14 DAYS</div><div id="pattern"></div></div><div class="card"><div class="eyebrow">WEIGHT LOG</div><h2 style="margin:5px 0 14px">Your weigh-ins</h2><div id="wLog"></div><p class="muted" style="font-size:11px">Day-to-day changes are mostly water. Follow the trend, not one reading.</p></div></div>
+    </div>
+  </section>
+  <section class="page" id="vitamins"><div class="grid"><div class="card"><h2>Tracked, last 7 days</h2><div id="vit"></div></div><div class="card"><h2>Recommended for you</h2><div id="vitRec"></div></div></div></section>
+<section class="page" id="planner">
+    <div class="grid"><div class="stack"><div class="card"><div class="eyebrow">YOUR WEEK, LESS GUESSWORK</div><h2 style="margin:5px 0 14px">A flexible meal plan</h2><div id="planRows"></div><button class="btn" style="margin-top:15px" onclick="genPlan()">✧ Shuffle plan</button></div></div><div class="stack"><div class="card"><div class="eyebrow">PANTRY MEMORY</div><h2 style="margin:5px 0 12px">What you have at home</h2><div class="pills" id="pantry"></div><div class="addrow"><input id="pantryIn" placeholder="Add an item" onkeydown="if(event.key==='Enter')addPantry()"><button class="btn secondary" onclick="addPantry()">Add</button></div></div><div class="card"><div class="eyebrow">SHOPPING LIST</div><h2 style="margin:5px 0 12px">A short top-up</h2><div id="shop"></div><div class="addrow"><input id="shopIn" placeholder="Add to list" onkeydown="if(event.key==='Enter')addShop()"><button class="btn secondary" onclick="addShop()">Add</button></div><button class="link" style="margin-top:10px" onclick="clearShop()">Clear checked items</button></div></div></div>
+  </section>
+  <section class="page" id="kitchen"><div class="fastbox"></div>
+<div class="card"><h2>What’s in my kitchen?</h2><p class="muted">Save what you usually have, then tap one or two for today.</p><div class="addrow"><input id="kIn" placeholder="tomato, onion, pasta…" onkeydown="if(event.key==='Enter')addKitchen()"><button class="btn" onclick="addKitchen()">Add</button></div><div class="pills" id="kQuick"></div><p><b>What I usually have</b> <button class="link" id="kEdit" onclick="editing=!editing;render()"></button></p><div class="pills" id="kPantry"></div></div>
+<div class="card"><h2>You could cook</h2><div id="recipes"></div></div>
+<div class="card"><h2>AI recipe helper</h2><p class="muted">It sees your kitchen, today’s picks and whether you are fasting.</p><div class="addrow"><input id="aiQ" placeholder="e.g. something quick for dinner"><button class="btn" onclick="chef()">Ask</button></div><div id="aiOut" class="muted" style="white-space:pre-wrap"></div></div>
+<div class="card"><h2>My recipes</h2><div id="mineList"></div><details><summary>Add a detailed recipe</summary><div class="fld"><input id="rN" placeholder="Name"></div><div class="fld"><input id="rI" placeholder="Ingredients, separated by commas"></div><div class="fld"><textarea id="rS" placeholder="Steps, amounts, tips"></textarea></div><button class="btn" onclick="addRecipe({name:$('rN').value,ingredients:$('rI').value,steps:$('rS').value});$('rN').value=$('rI').value=$('rS').value=''">Save recipe</button></details></div>
+<div class="card"><h2>Quick idea to try</h2><div id="spice"></div></div>
+<div class="card"><h2>Worth adding to your kitchen</h2><div id="tryNext"></div></div>
+</section>
+  <section class="page" id="progress"><div class="card"><div class="eyebrow">WEIGHT, COMPARED</div><h2 style="margin:5px 0 14px">Then versus now</h2><div class="wk" id="wk2"></div><div id="cmpBars"></div><p class="muted" id="cmpNote" style="font-size:12px;margin:12px 0 0"></p></div></section>
+  <section class="page" id="settings"><div class="stack"><div class="card"><div class="eyebrow">COLOR & TYPE</div><h2 style="margin:5px 0 14px">Make it yours</h2><div class="muted" style="font-size:11px;margin-bottom:8px">Accent color</div><div class="pills" id="swatches"></div><div class="muted" style="font-size:11px;margin:14px 0 8px">Background</div><div class="pills" id="papers"></div><div class="muted" style="font-size:11px;margin:14px 0 8px">Typeface</div><div class="pills" id="fonts"></div></div>
+<div class="card"><h2>Personalize</h2><div id="prefs"></div></div><div class="card"><div id="mcpBox"></div></div><div class="card"><div class="eyebrow">MAKE IT YOURS</div><h2 style="margin:5px 0 15px">Preferences & guardrails</h2><div class="planrow"><span>Daily protein target (g)</span><input class="field" type="number" id="gP" onchange="setGoal('p',this.value)"></div>
+<div class="planrow"><span>Daily carbs target (g)</span><input class="field" type="number" id="gC" onchange="setGoal('c',this.value)"></div>
+<div class="planrow"><span>Daily fat target (g)</span><input class="field" type="number" id="gF" onchange="setGoal('f',this.value)"></div>
+<div class="planrow"><span>Goal weight (kg)</span><input class="field" type="number" step="0.1" id="gW" onchange="setGoalW(this.value)"></div>
+<div class="planrow"><span>Foods to avoid (comma separated)</span><input class="field" style="width:170px;text-align:left" id="avoid" placeholder="e.g. peanut, shellfish" onchange="setAvoid(this.value)"></div>
+<div class="planrow"><span>Meal reminders</span><label class="muted"><input type="checkbox" id="remind" onchange="setRemind(this.checked)"> saved (not connected in this demo)</label></div>
+<div class="planrow"><span>Data source</span><button class="btn ghost" id="resetBtn" onclick="resetDemo()">Reset all data</button></div><p class="muted" style="font-size:12px;margin-top:15px">In a real build, targets should be personalized using your goals, activity, preferences and relevant clinical context. Nutrition estimates from photos are approximate and should always be editable.</p></div></div></section>
+</main>
+</div>
+<div class="scrim" id="scrim" onclick="closeAll()"></div><div class="drawer" id="drawer" aria-label="Meal details"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>

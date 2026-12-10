@@ -1,0 +1,8 @@
+project_id = "zhxohuenihidtqsbzprc"
+
+# The functions verify the user's bearer token themselves; keep platform JWT checks on as well.
+[functions.claude-helper]
+verify_jwt = true
+
+[functions.claude-vision]
+verify_jwt = true

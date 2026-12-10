@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NutriOS | Your food, understood</title>
+<meta name="claude:search" content="A personal food and weight tracker. Log breakfast, lunch, dinner and snacks, see protein and health-score KPIs, track body weight against a goal, and ask a Claude-powered eating helper whether your day was healthy. Similar to a calorie counter or macro tracker, with Ethiopian foods built in.">
+<style>
+:root{
+  --ink:#20251f;--muted:#788078;--paper:#f6f7f2;--card:#fff;
+  --line:#e9ece5;--green:#315c43;--green2:#e8f0e8;--lime:#d8ed9c;
+  --orange:#f2a66f;--peach:#fff0e6;--purple:#eee9f8;--shadow:0 12px 35px rgba(32,45,33,.06);
+}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0}
+.app{max-width:1440px;margin:auto;display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#fff;border-right:1px solid var(--line);padding:28px 18px;display:flex;flex-direction:column;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.6px;padding:0 9px}
+.logo{width:34px;height:34px;border-radius:12px;background:var(--green);color:white;display:grid;place-items:center;font-size:19px}
+.profile{background:#f6f8f3;border:1px solid var(--line);padding:14px;border-radius:16px;display:flex;gap:10px;align-items:center}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-weight:800;color:var(--green)}
+.profile small,.muted{color:var(--muted)}.profile strong{display:block;font-size:13px}
+.navlabel{font-size:10px;letter-spacing:1.4px;color:#9aa198;font-weight:800;padding:0 10px;margin-bottom:-17px}
+nav{display:grid;gap:6px}nav button{background:transparent;text-align:left;padding:11px 12px;border-radius:11px;color:#657066;display:flex;gap:12px;align-items:center;font-weight:600}
+nav button.active,nav button:hover{background:var(--green2);color:var(--green)}nav span{font-size:17px;width:20px;text-align:center}
+.aside-note{margin-top:auto;background:#f5f3ed;padding:15px;border-radius:15px;color:#697267;font-size:12px}
+main{padding:30px 38px 55px;min-width:0}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.eyebrow{font-size:11px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;font-weight:800}
+h1{font-size:clamp(28px,3.6vw,42px);line-height:1.08;letter-spacing:-1.4px;margin:5px 0 0;max-width:22ch}h2{font-size:17px;letter-spacing:-.4px;margin:0}
+.datepill{background:#fff;border:1px solid var(--line);border-radius:30px;padding:9px 14px;color:#687168;font-size:12px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}.stack{display:grid;gap:18px;align-content:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:19px;padding:20px;box-shadow:var(--shadow);min-width:0}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}
+.link{background:none;color:var(--green);font-weight:700;font-size:12px}
+.hero{background:var(--green);color:#fff;border-radius:20px;padding:22px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid #ffffff22;border-radius:50%;right:-65px;top:-85px;box-shadow:0 0 0 28px #ffffff09,0 0 0 57px #ffffff07}
+.hero .eyebrow{color:#c9d9cb}.hero h2{font-size:21px;margin:7px 0 4px}.hero p{color:#d1dfd3;margin:0;font-size:12px}
+.hero-row{display:flex;gap:25px;margin-top:20px;align-items:center}.ring{position:relative;width:94px;height:94px;border-radius:50%;background:conic-gradient(var(--lime) 0 62%,#ffffff25 62% 100%);display:grid;place-items:center;flex:none}
+.ring:before{content:"";position:absolute;width:72px;height:72px;background:var(--green);border-radius:50%}.ringtext{position:relative;text-align:center}.ringtext b{font-size:21px;display:block}.ringtext small{font-size:9px;color:#c9d9cb}
+.macro-list{display:grid;gap:12px;flex:1}.macro-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;color:#e5eee6}.macro-top b{color:#fff}.bar{height:6px;border-radius:9px;background:#ffffff28;overflow:hidden}.bar i{height:100%;display:block;border-radius:9px;background:var(--lime)}
+.capture{border:1.5px dashed #cbd6ca;background:#fbfcf8;border-radius:15px;padding:17px}
+.capture textarea{width:100%;border:0;outline:0;resize:vertical;min-height:55px;background:transparent;color:var(--ink);font-size:13px}
+.capture-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{padding:9px 13px;border-radius:10px;font-weight:700;font-size:12px;background:var(--green);color:white}
+.btn.secondary{background:#edf2eb;color:var(--green)}.btn.ghost{background:#fff;border:1px solid var(--line);color:#657066}
+.pills{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}.pill{font-size:11px;padding:7px 10px;border-radius:20px;background:#f1f4ee;color:#687568;border:1px solid transparent}.pill:hover,.pill.selected{background:var(--green2);border-color:#c9dacb;color:var(--green)}
+.meal{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.meal:last-child{border:0;padding-bottom:0}
+.foodicon{width:43px;height:43px;border-radius:13px;background:#f5eee3;display:grid;place-items:center;font-size:21px;flex:none}
+.mealinfo{flex:1;min-width:0}.mealinfo b{font-size:13px;display:block}.mealinfo small{color:var(--muted);font-size:11px}.mealmeta{text-align:right;font-size:12px;font-weight:700}.mealmeta small{display:block;color:var(--muted);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kpi{padding:13px;border-radius:13px;background:#f7f8f4}.kpi small{color:var(--muted);font-size:10px}.kpi b{display:block;font-size:21px;margin:3px 0}.kpi em{font-size:10px;color:var(--green);font-style:normal}
+.insight{background:var(--peach);padding:14px;border-radius:14px;display:flex;gap:11px}.insight .symbol{font-size:20px}.insight b{display:block;font-size:12px}.insight p{margin:3px 0 0;font-size:11px;color:#78685e}
+.chart{height:125px;display:flex;align-items:end;gap:10px;padding:10px 4px 0;border-bottom:1px solid var(--line)}
+.day{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:end}.day i{width:100%;max-width:24px;background:#dbe7d8;border-radius:6px 6px 2px 2px;min-height:8px}.day.hit i{background:var(--green)}.day.today small{font-weight:800;color:var(--green)}.day small{font-size:9px;color:var(--muted)}
+.planrow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}.planrow:last-child{border:0}
+.tag{font-size:10px;border-radius:20px;padding:4px 8px;background:var(--green2);color:var(--green)}
+.page{display:none}.page.active{display:block}.section-title{margin:24px 0 12px;display:flex;justify-content:space-between;align-items:center}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#202a22;color:white;padding:11px 17px;border-radius:12px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:10}.toast.show{opacity:1}
+.modal{display:none;position:fixed;inset:0;background:#17201966;z-index:5;align-items:center;justify-content:center;padding:20px}.modal.open{display:flex}.modalbox{background:white;border-radius:18px;padding:22px;max-width:420px;width:100%;box-shadow:var(--shadow)}.modalbox p{color:var(--muted);font-size:12px}
+.x{background:none;color:#a5ac9f;font-size:15px;padding:4px 8px;border-radius:8px}.x:hover{background:#f1f4ee;color:#b3472f}
+.meal img{width:43px;height:43px;border-radius:13px;object-fit:cover}.empty{color:var(--muted);font-size:12px;padding:6px 0}
+.addrow{display:flex;gap:7px;margin-top:13px}.addrow input,.field{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);min-width:0}.addrow input{flex:1}.field{width:90px;text-align:right}
+.shopitem{cursor:pointer}.shopitem.done span{text-decoration:line-through;color:var(--muted)}.pill .rm{margin-left:4px;opacity:.5}
+.kpi.tap{cursor:pointer}.kpi.tap:hover{background:var(--green2)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.shopitem:focus-visible,.kpi.tap:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+body{font-family:var(--font,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif)}
+.kl{display:inline-block;font-weight:500;transition:font-weight .18s,transform .18s}
+.gear{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);font-size:17px;color:var(--green);transition:.3s}.gear:hover{background:var(--green2);transform:rotate(60deg)}
+.scrim{position:fixed;inset:0;background:#17201933;opacity:0;pointer-events:none;transition:.3s;z-index:7}.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:25vw;min-width:340px;max-width:460px;background:#fff;box-shadow:-20px 0 50px rgba(32,45,33,.12);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:8;padding:22px;overflow:auto}.drawer.open{transform:none}
+.modalbox{max-width:520px;max-height:92vh;overflow:auto}.meal:hover{background:#fafbf8}
+.fld{display:grid;gap:5px;margin-bottom:12px}.fld label{font-size:11px;font-weight:700;color:var(--muted)}.fld input,.fld textarea,.fld select{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink);width:100%;font:inherit}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cmp{display:grid;grid-template-columns:92px 1fr 74px;gap:10px;align-items:center;margin:11px 0;font-size:12px}.bar2{height:14px;border-radius:9px;background:var(--green2);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--green);border-radius:9px;transition:width .7s}.cmp.alt .bar2 i{background:var(--orange)}
+.sway{transform-origin:100px 150px;animation:sway 5s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+@media(prefers-reduced-motion:reduce){.sway{animation:none}.kl,.drawer,.scrim{transition:none}}
+@media(max-width:560px){nav button{width:32px!important}.brand span:last-child{display:none!important}.drawer{width:100%;min-width:0;max-width:none}}
+@media(max-width:900px){.app{grid-template-columns:72px 1fr}aside{padding:20px 10px;align-items:center}.brand{padding:0}.brand span:last-child,.profile,.navlabel,nav button .navtext,.aside-note{display:none}nav button{width:46px;justify-content:center;padding:12px}main{padding:24px 20px}.grid{grid-template-columns:1fr}}
+@media(max-width:560px){.app{display:block}aside{height:62px;position:sticky;top:0;z-index:4;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;justify-content:space-between}.brand span:last-child{display:inline}nav{display:flex;gap:2px}nav button{width:38px;height:42px}.navlabel{display:none}main{padding:22px 14px}.topbar{align-items:flex-start}.datepill{font-size:10px}.kpis{grid-template-columns:repeat(3,1fr)}.card{padding:16px}.hero-row{gap:15px}.ring{width:82px;height:82px}.ring:before{width:62px;height:62px}}
+.wk{display:flex;gap:24px;justify-content:center;align-items:end;height:150px;margin:14px 0}.wk div{display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;width:80px;font-size:11px}.wk i{width:100%;background:var(--green);border-radius:8px 8px 0 0}
+body.dark{--ink:#eef2ec;--muted:#a3ada2;--card:#1d241e;--line:#313b32;--paper:#131814!important;--green2:#2b3a2e!important}.dark :is(aside,.drawer,.modalbox,.capture,.kpi,.profile,.aside-note,.datepill,.gear,.field,input,select,textarea,.pill,.insight,.btn.ghost){background:var(--card);color:var(--ink)}.dark .insight p{color:var(--muted)}
+.compact .card{padding:12px}.compact .stack,.compact .grid{gap:10px}.card{border-radius:var(--r,19px)}
+#kitchen .card{margin-bottom:16px}#kitchen .pill{font-size:13px;padding:8px 13px;border-color:var(--line)}#kitchen .pill.selected{background:var(--green);color:#fff}.item{border-top:1px solid var(--line);padding:12px 0}.item .btn{margin-top:8px}
+.app{display:block;max-width:1040px}
+body .app aside{position:sticky;top:0;z-index:4;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;padding:12px 20px;border:0;background:var(--paper)}
+.app aside .brand{margin-right:auto;padding:0}.app aside .brand span:last-child{display:inline!important}
+.app aside :is(.profile,.navlabel,.aside-note){display:none}
+.app aside nav{display:flex;gap:2px;overflow-x:auto;max-width:100%}
+.app aside nav button{width:auto!important;height:auto;padding:9px 14px;border-radius:30px;white-space:nowrap;justify-content:center;background:transparent;color:var(--muted)}
+.app aside nav button.active{background:var(--ink);color:var(--paper)}
+.app aside nav button span{display:none}.app aside nav button .navtext{display:inline;width:auto;font-size:14px}
+.app aside nav button[data-page=settings] .navtext{display:none}.app aside nav button[data-page=settings] span:first-child{display:inline}
+.app main{padding:12px 20px 55px}.topbar :is(.gear,.datepill){display:none}
+.app{max-width:1440px;width:94%;margin:0 auto}
+.app aside nav button[data-page=diary],.app aside nav button[data-page=vitamins]{display:none}
+body[data-p=overview] #addBtn{display:none}
+.subtabs{display:flex;gap:6px;margin-bottom:16px}
+.audit:not(.open) .insight~.insight{display:none}
+.card[hidden]{display:none!important}.fastbox{margin-bottom:12px}
+
+.app main{max-width:none;width:100%}
+@media(min-width:900px){#kitchen.active{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}#kitchen>.fastbox,#kitchen>.subtabs{grid-column:1/-1}}
+.portion{margin:0 0 10px}body:not(.exact) :is(.mealmeta,#diaryContent>p,.fld:has(>#mP,>#mC,>#mF)){display:none}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><div class="logo">✳</div><span>nutri<span style="color:#6d956f">OS</span></span></div>
+  <div class="profile"><div class="avatar">M</div><div><strong>Your space</strong><small>Personal nutrition</small></div></div>
+  <div class="navlabel">WORKSPACE</div>
+  <nav>
+    <button class="active" data-page="overview"><span>⌂</span><span class="navtext">Overview</span></button>
+    <button data-page="kitchen"><span>⌕</span><span class="navtext">Kitchen</span></button>
+    <button data-page="diary"><span>▤</span><span class="navtext">Food diary</span></button>
+    <button data-page="insights"><span>⌁</span><span class="navtext">Insights</span></button>
+    <button data-page="vitamins"><span>✚</span><span class="navtext">Vitamins</span></button>
+    <button data-page="planner"><span>◷</span><span class="navtext">Meal planner</span></button>
+    <button data-page="progress"><span>▥</span><span class="navtext">Progress</span></button>
+  </nav>
+  <div class="navlabel">SYSTEM</div>
+  <nav><button data-page="settings" aria-label="Preferences"><span>⚙</span><span class="navtext">Preferences</span></button></nav>
+  <div class="aside-note">“Progress is a pattern, not a perfect day.”<br><br><b>Your workspace</b><br>Rough estimates, not medical advice.</div>
+</aside>
+<main>
+  <div class="topbar"><div><div class="eyebrow" id="today">WEDNESDAY · DECEMBER 10</div><h1 id="pageTitle">Your day, in perspective.</h1></div><div style="display:flex;gap:8px;align-items:center"><div class="datepill">◷ &nbsp; Today</div><button class="gear" aria-label="Settings" onclick="navigate('settings')">⚙</button></div></div>
+
+  <section class="page active" id="overview"><div class="card" style="margin-bottom:18px;cursor:pointer" role="button" tabindex="0" onclick="editMotto()" title="Edit motto"><i id="motto" style="font:italic 18px Georgia,serif"></i> ✎</div>
+    <div class="grid">
+      <div class="stack">
+        <div class="hero">
+          <div class="eyebrow">DAILY NUTRITION SNAPSHOT</div><h2>Steady energy starts here.</h2><p>A flexible guide, not a pass/fail score.</p>
+          <div class="hero-row">
+            <div class="ring" id="ring"><div class="ringtext"><b id="proteinPct">62%</b><small>PROTEIN GOAL</small></div></div>
+            <div class="macro-list">
+              <div><div class="macro-top"><span>Protein</span><b id="proteinText">62 / 100 g</b></div><div class="bar"><i id="proteinBar" style="width:62%"></i></div></div>
+              <div><div class="macro-top"><span>Carbohydrates</span><b id="carbText"></b></div><div class="bar"><i id="carbBar"></i></div></div>
+              <div><div class="macro-top"><span>Fat</span><b id="fatText"></b></div><div class="bar"><i id="fatBar"></i></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">ZERO-FRICTION CAPTURE</div><div class="fastbox"></div><h2>What did you eat?</h2></div><span style="font-size:22px">✳</span></div>
+          <div class="capture"><div class="pills" id="slotPills" style="margin:0 0 10px"><button class="pill" onclick="setSlot('Breakfast')">🍳 Breakfast</button><button class="pill" onclick="setSlot('Lunch')">🥘 Lunch</button><button class="pill" onclick="setSlot('Dinner')">🍲 Dinner</button><button class="pill" onclick="setSlot('Snack')">🍎 Snack</button></div>
+            <div class="pills picker" data-for="foodInput" style="margin:0 0 8px"></div><div class="portion"></div><textarea id="foodInput" placeholder="Quick add: two eggs, a piece of kita… (Enter = quick add · button = details & recipe)"></textarea>
+            <div class="capture-actions"><div style="display:flex;gap:7px"><button class="btn" id="addBtn" onclick="openAdd()">＋ Add entry</button></div><label class="btn ghost" id="photoLbl" for="photoInput">▧ Add photo</label><input id="photoInput" type="file" accept="image/*" hidden onchange="photoSelected(this)"></div>
+          </div>
+          <div class="pills"><button class="pill" onclick="useText('Two eggs and a piece of kita')">🍳 Breakfast usual</button><button class="pill" onclick="useText('Misir wot, gomen and injera')">🥘 Ethiopian lunch</button><button class="pill" onclick="useText('Greek yoghurt and fruit')">🥣 Quick snack</button></div>
+          <div class="section-title"><h2>Today's food timeline</h2><button class="link" onclick="navigate('diary')">Full diary ↗</button></div>
+          <div id="mealList"></div>
+        </div>
+        <div class="card"><div class="eyebrow">VITAMINS & MINERALS</div><h2>Running low</h2><div id="vitShort"></div><button class="link" onclick="navigate('vitamins')">See all vitamins</button></div>
+<div class="card">
+          <div class="cardhead"><div><div class="eyebrow">WEEKLY MOMENTUM</div><h2>Protein consistency</h2></div><span class="tag" id="weekTag"></span></div>
+          <div class="chart" id="chart"></div>
+          <p class="muted" style="font-size:11px;margin:12px 0 0">A rolling view helps reveal consistency without overreacting to one day.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="cardhead"><div><div class="eyebrow">YOUR TREE</div><h2 id="treeTitle"></h2></div><span class="tag" id="treeTag"></span></div><div id="tree"></div><p class="muted" id="treeNote" style="font-size:11px;margin:6px 0 0"></p></div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">BODY & RECOVERY</div><h2>Your trendline</h2></div><button class="link" onclick="navigate('insights')">Details ↗</button></div>
+          <div class="kpis"><div class="kpi"><small>Weight</small><b id="wNow">—</b><em id="wChg"></em></div><div class="kpi"><small>To goal</small><b id="wGoal">—</b><em id="wGoalNote"></em></div><div class="kpi tap" role="button" tabindex="0" title="Tap to add 250 ml" onclick="addWater()" onkeydown="if(event.key==='Enter')addWater()"><small>Hydration</small><b><span id="waterV"></span><small> L</small></b><em>Tap +0.25 L</em></div></div>
+          <div id="wk" class="wk"></div><div class="addrow"><input id="wDate" type="date" aria-label="Date of weigh-in"><input id="wIn" type="number" step="0.1" placeholder="Weight (kg)" onkeydown="if(event.key==='Enter')logWeight()"><button class="btn" onclick="logWeight()">Log weight</button></div><svg id="wSpark" viewBox="0 0 300 60" style="width:100%;height:60px;margin-top:12px"></svg><p class="muted" style="font-size:10px;margin:8px 0 0">One reading is noisy. Follow the trend, not a single day.</p>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">AI DIET AUDITOR</div><h2>One useful observation</h2></div><span>✧</span></div>
+          <p id="scoreLine" style="margin:0 0 12px;font-size:12px;font-weight:700"></p><div class="insight"><div class="symbol">💡</div><div><b id="auditTitle">Your afternoon may need a stronger anchor.</b><p id="auditText">On sample days with a low-protein breakfast, afternoon snacking appeared more often. Try adding yoghurt, eggs or beans and compare how your hunger feels.</p></div></div>
+          <button class="btn secondary" style="margin-top:13px;width:100%" onclick="runAudit()">Quick audit (instant)</button><button class="btn" id="helperBtn" style="margin-top:8px;width:100%" onclick="askHelper()">✧ Ask my eating helper (Claude)</button><div id="helperOut" style="margin-top:10px;font-size:12px;white-space:pre-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><div class="eyebrow">TONIGHT'S SUGGESTION</div><h2>Dinner, made easier</h2></div><span>🥗</span></div>
+          <div class="meal" style="border:0"><div class="foodicon">🍲</div><div class="mealinfo"><b>Shiro + gomen + injera</b><small>Balanced, familiar, satisfying</small></div></div>
+          <div class="planrow"><span>Estimated protein</span><b>20–25 g</b></div><div class="planrow"><span>Prep time</span><b>15–20 min</b></div>
+          <button class="btn" style="width:100%;margin-top:13px" onclick="setDinner()">Add to dinner plan</button>
+        </div>
+        <div class="card">
+          <div class="cardhead"><h2>Quick check-in</h2><span class="muted">After your meal</span></div>
+          <div class="muted" style="font-size:11px;margin-bottom:8px">How is your energy right now?</div>
+          <div class="pills" id="energyPills"><button class="pill" onclick="selectPill(this)">😴 Low</button><button class="pill selected" onclick="selectPill(this)">🙂 Steady</button><button class="pill" onclick="selectPill(this)">⚡ High</button></div>
+          <div class="muted" style="font-size:11px;margin:14px 0 7px">What shaped this meal?</div>
+          <div class="pills" id="reasonPills"><button class="pill selected" onclick="selectPill(this)">Fuel</button><button class="pill" onclick="selectPill(this)">Craving</button><button class="pill" onclick="selectPill(this)">Social</button><button class="pill" onclick="selectPill(this)">Stress</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="diary">
+    <div class="card"><div class="cardhead"><div><div class="eyebrow">YOUR FOOD RECORD</div><h2>Food diary</h2></div><button class="btn" onclick="quickLog()">＋ Quick log</button></div><div id="diaryContent"></div></div>
+  </section>
+  <section class="page" id="insights">
+    <div class="grid">
+      <div class="stack">
+        <div class="card"><div class="eyebrow">PATTERNS, NOT JUDGMENT</div><h2 style="margin:5px 0 15px">What your habits might be telling you</h2><div class="insight"><div class="symbol">🧩</div><div><b>Breakfast protein and afternoon hunger</b><p>Compare breakfast composition with your 3–5 PM hunger and snack logs over several weeks. Correlation is a clue, not proof of cause.</p></div></div><div class="planrow"><span>Protein hit rate</span><b id="hitRate"></b></div><div class="planrow"><span>Meals logged today</span><b id="mealN"></b></div><div class="planrow"><span>Energy check-ins</span><b id="checkins"></b></div></div>
+        <div class="card"><div class="eyebrow">QUALITY & VARIETY</div><h2 style="margin:5px 0 14px">Nourishment signals</h2><div class="kpis"><div class="kpi"><small>Health score</small><b id="hs">—</b><em id="hsNote"></em></div><div class="kpi"><small>Plant foods</small><b id="plantN">—</b><em>today</em></div><div class="kpi"><small>Low-value</small><b id="lowN">—</b><em id="lowNote"></em></div></div><p class="muted" style="font-size:11px">Scores should support useful choices, not label foods as “good”, “bad” or inherently fattening.</p></div>
+      </div>
+      <div class="stack"><div class="card"><div class="eyebrow">EATING PATTERN, 14 DAYS</div><div id="pattern"></div></div><div class="card"><div class="eyebrow">WEIGHT LOG</div><h2 style="margin:5px 0 14px">Your weigh-ins</h2><div id="wLog"></div><p class="muted" style="font-size:11px">Day-to-day changes are mostly water. Follow the trend, not one reading.</p></div></div>
+    </div>
+  </section>
+  <section class="page" id="vitamins"><div class="grid"><div class="card"><h2>Tracked, last 7 days</h2><div id="vit"></div></div><div class="card"><h2>Recommended for you</h2><div id="vitRec"></div></div></div></section>
+<section class="page" id="planner">
+    <div class="grid"><div class="stack"><div class="card"><div class="eyebrow">YOUR WEEK, LESS GUESSWORK</div><h2 style="margin:5px 0 14px">A flexible meal plan</h2><div id="planRows"></div><button class="btn" style="margin-top:15px" onclick="genPlan()">✧ Shuffle plan</button></div></div><div class="stack"><div class="card"><div class="eyebrow">PANTRY MEMORY</div><h2 style="margin:5px 0 12px">What you have at home</h2><div class="pills" id="pantry"></div><div class="addrow"><input id="pantryIn" placeholder="Add an item" onkeydown="if(event.key==='Enter')addPantry()"><button class="btn secondary" onclick="addPantry()">Add</button></div></div><div class="card"><div class="eyebrow">SHOPPING LIST</div><h2 style="margin:5px 0 12px">A short top-up</h2><div id="shop"></div><div class="addrow"><input id="shopIn" placeholder="Add to list" onkeydown="if(event.key==='Enter')addShop()"><button class="btn secondary" onclick="addShop()">Add</button></div><button class="link" style="margin-top:10px" onclick="clearShop()">Clear checked items</button></div></div></div>
+  </section>
+  <section class="page" id="kitchen"><div class="fastbox"></div>
+<div class="card"><h2>What’s in my kitchen?</h2><p class="muted">Save what you usually have, then tap one or two for today.</p><div class="addrow"><input id="kIn" placeholder="tomato, onion, pasta…" onkeydown="if(event.key==='Enter')addKitchen()"><button class="btn" onclick="addKitchen()">Add</button></div><div class="pills" id="kQuick"></div><p><b>What I usually have</b> <button class="link" id="kEdit" onclick="editing=!editing;render()"></button></p><div class="pills" id="kPantry"></div></div>
+<div class="card"><h2>You could cook</h2><div id="recipes"></div></div>
+<div class="card"><h2>AI recipe helper</h2><p class="muted">It sees your kitchen, today’s picks and whether you are fasting.</p><div class="addrow"><input id="aiQ" placeholder="e.g. something quick for dinner"><button class="btn" onclick="chef()">Ask</button></div><div id="aiOut" class="muted" style="white-space:pre-wrap"></div></div>
+<div class="card"><h2>My recipes</h2><div id="mineList"></div><details><summary>Add a detailed recipe</summary><div class="fld"><input id="rN" placeholder="Name"></div><div class="fld"><input id="rI" placeholder="Ingredients, separated by commas"></div><div class="fld"><textarea id="rS" placeholder="Steps, amounts, tips"></textarea></div><button class="btn" onclick="addRecipe({name:$('rN').value,ingredients:$('rI').value,steps:$('rS').value});$('rN').value=$('rI').value=$('rS').value=''">Save recipe</button></details></div>
+<div class="card"><h2>Quick idea to try</h2><div id="spice"></div></div>
+<div class="card"><h2>Worth adding to your kitchen</h2><div id="tryNext"></div></div>
+</section>
+  <section class="page" id="progress"><div class="card"><div class="eyebrow">WEIGHT, COMPARED</div><h2 style="margin:5px 0 14px">Then versus now</h2><div class="wk" id="wk2"></div><div id="cmpBars"></div><p class="muted" id="cmpNote" style="font-size:12px;margin:12px 0 0"></p></div></section>
+  <section class="page" id="settings"><div class="stack"><div class="card"><div class="eyebrow">COLOR & TYPE</div><h2 style="margin:5px 0 14px">Make it yours</h2><div class="muted" style="font-size:11px;margin-bottom:8px">Accent color</div><div class="pills" id="swatches"></div><div class="muted" style="font-size:11px;margin:14px 0 8px">Background</div><div class="pills" id="papers"></div><div class="muted" style="font-size:11px;margin:14px 0 8px">Typeface</div><div class="pills" id="fonts"></div></div>
+<div class="card"><h2>Personalize</h2><div id="prefs"></div></div><div class="card"><div id="mcpBox"></div></div><div class="card"><div class="eyebrow">MAKE IT YOURS</div><h2 style="margin:5px 0 15px">Preferences & guardrails</h2><div class="planrow"><span>Daily protein target (g)</span><input class="field" type="number" id="gP" onchange="setGoal('p',this.value)"></div>
+<div class="planrow"><span>Daily carbs target (g)</span><input class="field" type="number" id="gC" onchange="setGoal('c',this.value)"></div>
+<div class="planrow"><span>Daily fat target (g)</span><input class="field" type="number" id="gF" onchange="setGoal('f',this.value)"></div>
+<div class="planrow"><span>Goal weight (kg)</span><input class="field" type="number" step="0.1" id="gW" onchange="setGoalW(this.value)"></div>
+<div class="planrow"><span>Foods to avoid (comma separated)</span><input class="field" style="width:170px;text-align:left" id="avoid" placeholder="e.g. peanut, shellfish" onchange="setAvoid(this.value)"></div>
+<div class="planrow"><span>Meal reminders</span><label class="muted"><input type="checkbox" id="remind" onchange="setRemind(this.checked)"> saved (not connected in this demo)</label></div>
+<div class="planrow"><span>Data source</span><button class="btn ghost" id="resetBtn" onclick="resetDemo()">Reset all data</button></div><p class="muted" style="font-size:12px;margin-top:15px">In a real build, targets should be personalized using your goals, activity, preferences and relevant clinical context. Nutrition estimates from photos are approximate and should always be editable.</p></div><!-- backup-export -->
+<div class="card"><div class="eyebrow">BACKUP &amp; MOVE</div><h2 style="margin:5px 0 15px">Export or import your data</h2><p class="muted" style="font-size:12px;margin-top:0">Download a JSON copy before moving to the new Vite app. Export leaves out the MCP token; import keeps the token already stored in this browser.</p><div class="addrow"><button class="btn" onclick="exportData()">⬇ Export backup</button><label class="btn secondary" for="importFile">⬆ Import backup</label><input id="importFile" type="file" accept="application/json,.json" hidden onchange="importData(this)"></div></div></div></section>
+</main>
+</div>
+<div class="scrim" id="scrim" onclick="closeAll()"></div><div class="drawer" id="drawer" aria-label="Meal details"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const KEY='nutrios.v2',$=id=>document.getElementById(id);
+const titles={overview:'Your day, in perspective.',diary:'Every meal tells a story.',insights:'Patterns worth paying attention to.',planner:'Make the next meal easier.',settings:'Your rules, your rhythm.',kitchen:'What can I cook today?',progress:'You, compared to before.',vitamins:'Vitamins and minerals.'};
+/* rough typical-serving estimates: [regex, name, icon, protein, carbs, fat, default qty] */
+const DB=[
+[/\binjera fir ?fir\b/,'injera firfir','🥘',7,45,9,1],[/\b(dabo|bread) fir ?fir\b/,'dabo firfir','🍞',7,45,10,1],[/\bfir ?fir\b/,'injera firfir','🥘',7,45,9,1],[/\bsils\b/,'sils','🍅',2,9,7,1],[/\b(test[iy] )?soy[a]?\b/,'testi soya','🫘',16,10,6,1],[/\bkinche\b/,'kinche','🥣',7,35,6,1],[/\bkik\b/,'kik wot','🍲',10,24,6,1],[/\batkilt\b/,'atkilt','🥬',3,18,7,1],[/\bayib\b/,'ayib','🧀',8,2,5,1],[/\bkolo\b/,'kolo','🌾',6,30,4,1],
+[/\beggs?\b/,'egg','🍳',6,.6,5,2],[/\b(kita|chechebsa)\b/,'kita','🫓',4,25,3,1],[/\binjera\b/,'injera','🫓',4,30,1,1],
+[/\b(misir|lentils?)\b/,'misir','🥘',9,20,6,1],[/\b(gomen|collards?)\b/,'gomen','🥬',3,6,4,1],[/\bshiro\b/,'shiro','🍲',9,18,8,1],
+[/\bdoro\b/,'doro wot','🍗',20,6,12,1],[/\b(tibs|kitfo)\b/,'tibs','🥩',25,2,16,1],[/\b(ful|foul|beans?|chickpeas?|hummus)\b/,'beans','🫘',9,22,5,1],
+[/\b(yogh?urt|laban)\b/,'yoghurt','🥣',12,7,4,1],[/\bmilk\b/,'milk','🥛',8,12,5,1],[/\b(coffee|tea|buna|shai)\b/,'coffee','☕',.3,0,0,1],
+[/\bbananas?\b/,'banana','🍌',1.3,27,.4,1],[/\b(apples?|oranges?|mango(es)?|papaya|fruit|berries)\b/,'fruit','🍎',1,22,.3,1],
+[/\brice\b/,'rice','🍚',4,45,.5,1],[/\b(pasta|spaghetti|macaroni|noodles)\b/,'pasta','🍝',8,43,1,1],[/\b(bread|toast|dabo)\b/,'bread','🍞',4,25,1.5,1],
+[/\b(oats|oatmeal|porridge|genfo)\b/,'oats','🥣',6,27,3,1],[/\bchicken\b/,'chicken','🍗',30,0,7,1],[/\b(beef|meat|lamb|goat)\b/,'beef','🥩',26,0,15,1],
+[/\b(fish|tuna|salmon)\b/,'fish','🐟',22,0,5,1],[/\b(salad|vegetables?|veggies|greens|cabbage|carrots?|tomato(es)?)\b/,'veg','🥗',2,8,.5,1],
+[/\bpotato(es)?\b/,'potato','🥔',3,35,.3,1],[/\bavocado\b/,'avocado','🥑',2,9,15,1],[/\b(nuts?|peanuts?|almonds?|cashews?)\b/,'nuts','🥜',7,6,14,1],
+[/\bcheese\b/,'cheese','🧀',7,1,9,1],[/\b(sambusa|samosa)\b/,'sambusa','🥟',6,20,12,1],[/\bpizza\b/,'pizza','🍕',12,33,10,1],
+[/\bburger\b/,'burger','🍔',25,35,25,1],[/\b(fries|chips)\b/,'fries','🍟',4,40,17,1],[/\bshake\b/,'shake','🥤',25,5,2,1],[/\b(soda|cola|fanta|sprite|juice)\b/,'sugary drink','🥤',0,28,0,1],[/\b(cakes?|biscuits?|cookies?|candy|chocolate|donuts?|ice cream|sweets?)\b/,'sweets','🍰',3,35,12,1]];
+const OPT={Breakfast:['Eggs, kita & fruit','Greek yoghurt, oats & banana','Ful & bread','Chechebsa & coffee'],Lunch:['Misir, gomen & injera','Shiro & injera','Chicken, rice & salad','Beans, avocado & bread'],Snack:['Yoghurt & banana','Handful of nuts & fruit','Two boiled eggs & fruit','Hummus & vegetables'],Dinner:['Shiro & vegetables','Tibs, injera & salad','Lentil soup & bread','Fish, potato & greens']};
+const TIMES={Breakfast:'9:00',Lunch:'1:00',Snack:'4:00',Dinner:'7:30'};
+const DEFMIN={Breakfast:480,Lunch:780,Snack:960,Dinner:1170},PLANT=['veg','gomen','fruit','banana','beans','misir','oats','avocado','potato','shiro'],LOWV=['fries','pizza','burger','sambusa','sugary drink','sweets'];let curSlot='Snack';
+const today=()=>new Date().toDateString();
+const seed=()=>({date:today(),goals:{p:100,c:210,f:70},weights:[],goalW:null,streak:0,best:0,lastLog:null,theme:{accent:'#315c43',paper:'#f6f7f2',font:'sans'},mcp:{name:'',url:'',token:'',scopes:{meals:true,weight:true,kitchen:false},enabled:false},hist:[],water:0,energy:'Steady',reason:'Fuel',checkins:0,avoid:'',remind:false,
+ meals:[],
+ plan:Object.keys(TIMES).map(k=>({slot:k,t:OPT[k][0],time:TIMES[k]})),pantry:['Eggs','Lentils','Injera','Gomen','Yoghurt','Bananas'],
+ shop:[['Eggs','1 tray'],['Plain yoghurt','1 tub'],['Gomen','1 bunch'],['Lentils','500 g']].map(([n,q])=>({n,q,d:false}))});
+/* BACKEND HOOKS: swap API.load/API.save for fetch() calls to your server (make them async and await load at startup).
+   Entities to persist: meals, weights, goals, pantry, plan, shop, streak, theme, mcp (never the token). */
+const API={load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}},save(st){try{localStorage.setItem(KEY,JSON.stringify(st,(k,v)=>k==='photo'||k==='token'?undefined:v))}catch(e){}}};
+let S=API.load();
+S=Object.assign(seed(),S||{});
+if(S.date!==today()){const pc=Math.round(S.meals.reduce((a,m)=>a+m.p,0)/S.goals.p*100);S.hist=[...S.hist,pc].slice(-6);S.log=[...(S.log||[]),...S.meals.map(m=>({d:new Date(S.date).toLocaleDateString('en-CA'),slot:m.slot,items:m.items}))].slice(-400);S.meals=[];S.water=0;S.date=today()}
+function save(){API.save(S)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lbl=p=>p.textContent.replace(/^\S+\s+/,'').trim();
+let tt;function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2600)}
+
+/* ---- parsing ---- */
+const NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:.5};
+function qty(before,d){const m=before.match(/(?:^|\s)(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half)\s+(?:[a-z]+\s+){0,2}$/);if(!m)return d;const n=NUM[m[1]]??parseFloat(m[1]);return Math.min(20,Math.max(.5,n))}
+function parse(text){
+  let t=' '+text.toLowerCase()+' ',min=null;
+  const tm=t.match(/\b(?:at|around|by)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+  if(tm){let h=+tm[1],m=+(tm[2]||0);if(h>=1&&h<=12&&m<60){if(tm[3])h=h%12+(tm[3]==='pm'?12:0);else if(h<7)h+=12;min=h*60+m;t=t.replace(tm[0],' , ')}}
+  let p=0,c=0,f=0,icon=null;const unk=[],items=[];
+  t.split(/,|\n|\band\b|\+|&|\bwith\b|\bplus\b/).forEach(seg=>{
+    let hit=false;
+    DB.forEach(([re,nm,ic,P,C,F,d])=>{let m=seg.match(re);if(!m)return;hit=true;const q=qty(seg.slice(0,m.index),d);p+=P*q;c+=C*q;f+=F*q;icon=icon||ic;items.push(nm);seg=seg.replace(m[0],' ')});
+    const w=seg.replace(/\b(a|an|the|some|my|usual|piece|pieces|slice|slices|of|cup|glass|bowl|plate|then|also|for|breakfast|lunch|dinner|snack|i|had|ate|have|just|small|big|large|one|two|three|four|five|six|half|handful|\d+)\b/g,' ').trim();
+    if(!hit&&/[a-z]{3,}/.test(w))unk.push(w.replace(/\s+/g,' '))});
+  return{p,c,f,min,icon,unk,items}}
+const mt=m=>m<300?'Snack':m<660?'Breakfast':m<900?'Lunch':m<1080?'Snack':'Dinner';
+const fmt=m=>{const h=Math.floor(m/60)%24;return`${h%12||12}:${String(m%60).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+const avoidList=()=>(S.avoid||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+const tot=()=>S.meals.reduce((a,m)=>({p:a.p+m.p,c:a.c+m.c,f:a.f+m.f}),{p:0,c:0,f:0});
+
+/* ---- meals ---- */
+function addMeal(txt,photo,min,slot){
+  const r=parse(txt),now=new Date(),nm=now.getHours()*60+now.getMinutes();slot=slot||mt(r.min??nm);
+  S.meals.push({id:'m'+Date.now()+Math.floor(Math.random()*1e3),text:txt.charAt(0).toUpperCase()+txt.slice(1),min:min??r.min??(slot===mt(nm)?nm:DEFMIN[slot]),slot,items:r.items,reason:S.reason,p:r.p,c:r.c,f:r.f,icon:r.icon||'🍽️',photo,unk:r.unk});touchStreak();
+  save();render();
+  const bad=avoidList().find(a=>txt.toLowerCase().includes(a));
+  toast(bad?`Heads up: this mentions “${bad}” from your avoid list.`:r.unk.length?`Logged. Couldn’t estimate: ${r.unk.join(', ')}.`:r.items.length?`Logged · about ${Math.round(r.p)} g protein.`:'Logged, but no foods were recognised, so there is no estimate.')}
+let pendingPhoto=null;
+function logMeal(){const i=$('foodInput'),v=i.value.trim();if(!v){toast('Add a meal description first.');return}
+  addMeal(v,pendingPhoto,null,curSlot);i.value='';pendingPhoto=null;$('photoLbl').textContent='▧ Add photo';$('photoInput').value=''}
+function delMeal(id){if(cur===id)closeAll();S.meals=S.meals.filter(m=>m.id!==id);save();render();toast('Entry removed.')}
+function useText(t){$('foodInput').value=t;$('foodInput').focus()}
+function quickLog(){navigate('overview');$('foodInput').focus()}
+let portion=1;const SIZES=[['A little',.6],['Normal plate',1],['A lot',1.5]];
+const parse0=parse;parse=function(t){const r=parse0(t);return{...r,p:r.p*portion,c:r.c*portion,f:r.f*portion}};
+function sizes(){document.querySelectorAll('.portion').forEach(b=>b.innerHTML='<span class="muted">How much?</span> '+SIZES.map(([n,v])=>`<button type="button" class="pill${v===portion?' selected':''}" onclick="portion=${v};sizes();if($('mName'))mEst()">${n}</button>`).join(' '))}
+async function photoSelected(input){const file=input.files&&input.files[0];if(!file)return;pendingPhoto=URL.createObjectURL(file);$('photoLbl').textContent='▧ Photo ✓';
+ try{const s=window.claude&&await claude.use('sample');if(!s||!(await s.limits()).images)return toast('Photo attached. Type the food and pick how much.');toast('Looking at your photo…');
+ const x=await s.json('Name the foods on this plate (Ethiopian dishes are likely) and judge the portion by eye. JSON only: {"foods":["name"],"size":"little|normal|lot"}',{images:[file],modelTier:'quick'});
+ $('foodInput').value=[].concat(x.foods).join(', ');portion={little:.6,lot:1.5}[x.size]||1;sizes();toast('Check my guess, then add it.')}catch(e){toast('Couldn’t read the photo. Type the food and pick how much.')}}
+function selectPill(el){const box=el.parentElement,v=lbl(el);
+  if(box.id==='energyPills'){if(S.energy!==v){S.energy=v;S.checkins++;toast('Energy check-in saved.')}}else{S.reason=v;toast(`Next meal will be tagged “${v}”.`)}
+  save();render()}
+
+/* ---- insights ---- */
+function addWater(){S.water=+(S.water+.25).toFixed(2);save();render();toast('+250 ml logged.')}
+function runAudit(){const t=tot(),g=S.goals,left=Math.max(0,Math.round(g.p-t.p)),bf=S.meals.filter(m=>m.min<660).reduce((a,m)=>a+m.p,0);let h,b;
+  if(!S.meals.length){h='Nothing to audit yet.';b='Log a meal or two and I’ll look at today’s protein, carbs and fat.'}
+  else if(bf<15){h='Your morning protein looks light.';b=`Only ${Math.round(bf)} g before 11 AM. Adding eggs, yoghurt or beans may help steady your afternoon. Compare how your hunger feels.`}
+  else if(t.p>=g.p){h='Protein goal reached.';b=`${Math.round(t.p)} g so far. Keep the rest of the day balanced with fibre-rich foods and water.`}
+  else{h='Steady so far.';b=`You’re ${Math.round(t.p/g.p*100)}% of the way to your protein goal, with about ${left} g to go. A protein-anchored dinner would close most of the gap.`}
+  $('auditTitle').textContent=h;$('auditText').textContent=b;toast('Audit updated from today’s diary.')}
+
+/* ---- planner / pantry / shopping ---- */
+function logPlanned(i){const x=S.plan[i],[h,m]=x.time.split(':').map(Number);addMeal(x.t,null,(h<7?h+12:h)*60+m,x.slot)}
+function genPlan(){S.plan.forEach(x=>{const o=OPT[x.slot].filter(v=>v!==x.t);x.t=o[Math.floor(Math.random()*o.length)]});save();render();toast('Fresh plan ready.')}
+function setDinner(){S.plan[3].t='Shiro, gomen & injera';save();render();toast('Dinner set in your planner.')}
+function addPantry(){const v=$('pantryIn').value.trim();if(!v)return;if(!S.pantry.some(x=>x.toLowerCase()===v.toLowerCase()))S.pantry.push(v);$('pantryIn').value='';save();render()}
+function rmPantry(i){S.pantry.splice(i,1);save();render()}
+function addShop(){const v=$('shopIn').value.trim();if(!v)return;S.shop.push({n:v,q:'',d:false});$('shopIn').value='';save();render()}
+function togShop(i){S.shop[i].d=!S.shop[i].d;save();render()}
+function clearShop(){S.shop=S.shop.filter(x=>!x.d);save();render()}
+
+/* ---- settings ---- */
+function setGoal(k,v){const n=+v;if(!(n>=10&&n<=1000)){toast('Enter a realistic target (10–1000 g).');render();return}S.goals[k]=n;save();render();toast('Target updated.')}
+function setAvoid(v){S.avoid=v;save();toast('Avoid list saved.')}
+function setRemind(v){S.remind=v;save();toast('Preference saved.')}
+let rc=false;function resetDemo(){const b=$('resetBtn');if(!rc){rc=true;b.textContent='Tap again to confirm';setTimeout(()=>{rc=false;b.textContent='Reset all data'},4000);return}rc=false;b.textContent='Reset all data';try{localStorage.removeItem(KEY)}catch(e){}S=seed();save();render();toast('All data reset.')}
+
+/* ---- weight, health score, helper ---- */
+const iso=d=>d.toLocaleDateString('en-CA');
+function setSlot(x){curSlot=x;render()}
+function logWeight(){const v=parseFloat($('wIn').value);if(!(v>=20&&v<=400)){toast('Enter your weight in kg (20–400).');return}
+  const d=$('wDate').value||iso(new Date());S.weights=S.weights.filter(w=>w.d!==d);S.weights.push({d,kg:+v.toFixed(1)});S.weights.sort((a,b)=>a.d<b.d?-1:1);$('wIn').value='';save();render();toast('Weight logged.')}
+function delW(d){S.weights=S.weights.filter(w=>w.d!==d);save();render()}
+function setGoalW(v){const n=parseFloat(v);S.goalW=n>=20&&n<=400?n:null;save();render();toast(S.goalW?'Goal weight saved.':'Goal weight cleared.')}
+function health(){if(!S.meals.length)return null;const t=tot(),it=S.meals.flatMap(m=>m.items||[]),pl=new Set(it.filter(x=>PLANT.includes(x))),low=it.filter(x=>LOWV.includes(x));
+  return{sc:Math.round(Math.min(t.p/S.goals.p,1)*45+Math.min(pl.size/4,1)*35+Math.max(0,20-low.length*10)),plants:pl.size,lowN:low.length,low:[...new Set(low)]}}
+function renderExtra(){
+  document.querySelectorAll('#slotPills .pill').forEach(p=>p.classList.toggle('selected',lbl(p)===curSlot));$('addBtn').textContent='＋ Add to '+curSlot;
+  const H=health();
+  $('scoreLine').textContent=H?`Health score ${H.sc}/100 · ${H.plants} plant food${H.plants===1?'':'s'} · ${H.lowN} low-value item${H.lowN===1?'':'s'}`:'Your health score appears once you log a meal.';
+  $('hs').textContent=H?H.sc:'—';$('hsNote').textContent=H?(H.sc>=70?'Solid day':H.sc>=45?'Room to grow':'Needs a boost'):'';
+  $('plantN').textContent=H?H.plants:'—';$('lowN').textContent=H?H.lowN:'—';$('lowNote').textContent=H&&H.low.length?H.low.join(', '):'';$('mealN').textContent=S.meals.length;
+  const W=S.weights,last=W[W.length-1];let chg='Log your first weight',gn='Set goal in Preferences';
+  $('wNow').innerHTML=last?`${last.kg}<small> kg</small>`:'—';
+  if(last){const r=new Date();r.setDate(r.getDate()-7);const base=[...W].reverse().find(w=>w.d<=iso(r))||W[0],dl=last.kg-base.kg;chg=base===last?'First reading':`${dl>0?'+':''}${dl.toFixed(1)} kg vs ${base.d.slice(5)}`}
+  $('wChg').textContent=chg;
+  if(last&&S.goalW){const g=last.kg-S.goalW;$('wGoal').innerHTML=Math.abs(g).toFixed(1)+'<small> kg</small>';gn=Math.abs(g)<.3?'At goal':g>0?'to lose':'to gain'}else{$('wGoal').textContent='—';if(S.goalW)gn=''}
+  $('wGoalNote').textContent=gn;
+  const pts=W.slice(-14);let sv='';if(pts.length>1){const ks=pts.map(w=>w.kg),lo=Math.min(...ks),sp=Math.max(...ks)-lo||1,xy=pts.map((w,i)=>[10+i*280/(pts.length-1),50-(w.kg-lo)/sp*40]);sv=`<polyline fill="none" stroke="#315c43" stroke-width="2" points="${xy.map(p=>p.join(',')).join(' ')}"/>`+xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#315c43"/>`).join('')}
+  $('wSpark').innerHTML=sv;
+  $('wLog').innerHTML=W.slice(-10).reverse().map(w=>`<div class="planrow"><span>${w.d}</span><span><b>${w.kg} kg</b> <button class="x" aria-label="Delete" onclick="delW('${w.d}')">✕</button></span></div>`).join('')||'<div class="empty">No weigh-ins yet.</div>'}
+async function askHelper(){
+  const out=$('helperOut'),btn=$('helperBtn');
+  if(!S.meals.length){out.textContent='Log at least one meal first.';return}
+  const t=tot(),g=S.goals,W=S.weights.slice(-14).map(w=>w.kg).join(', ');
+  const log=[...S.meals].sort((a,b)=>a.min-b.min).map(m=>`- ${m.slot||mt(m.min)} ${fmt(m.min)}: ${m.text} (${Math.round(m.p)}g protein, ${Math.round(m.c)}g carbs, ${Math.round(m.f)}g fat)`).join('\n');
+  const prompt=`You are a warm, practical nutrition helper inside a personal food-tracking app. The user says they rarely think about protein and may eat low-value foods (extra fat or sugar with little nutrition). Be encouraging and non-judgmental, never shame, no extreme dieting, and this is not medical advice. Their cuisine includes Ethiopian foods (injera, shiro, misir, gomen, kita, tibs).
+Daily targets: ${g.p} g protein, ${g.c} g carbs, ${g.f} g fat. Foods they avoid: ${S.avoid||'none stated'}.
+Today's log (values are rough estimates):
+${log}
+Totals so far: ${Math.round(t.p)} g protein, ${Math.round(t.c)} g carbs, ${Math.round(t.f)} g fat.
+Protein as % of goal on recent days: ${S.hist.slice(-6).join(', ')||'no history yet'}.
+Weight in kg, oldest to newest: ${W||'none logged'}; goal weight: ${S.goalW||'not set'}.
+Reply in plain text (no markdown), under 170 words: 1) what is working, 2) what is low-value or missing (protein, plants/fibre), 3) two or three specific additions or swaps for the rest of today, 4) one line on the weight trend if there are readings.`;
+  out.textContent='Thinking…';btn.disabled=true;
+  try{
+    if(MCP.configured()){try{out.textContent=await MCP.ask({prompt,meals:S.meals,weights:S.weights,goals:S.goals});return}catch(e){toast('MCP isn’t wired up yet, using Claude instead.')}}
+    if(typeof claude==='undefined'||!claude.use){out.textContent='The Claude helper only works when this page is opened inside Claude. The instant audit still works.';return}
+    const sample=await claude.use('sample');
+    if(!sample){out.textContent='The Claude helper isn’t available here. The instant audit still works.';return}
+    const r=await sample(prompt+ctx(),{modelTier:'quick',cache:false,onText:({text})=>{out.textContent=text}});
+    out.textContent=r.text;
+  }catch(e){out.textContent=e&&e.code==='not_granted'?'Helper permission was declined.':e&&e.code==='rate_limited'?'Too many requests. Try again in a minute.':'The helper is unavailable right now. The instant audit still works.'}
+  finally{btn.disabled=false}}
+
+/* ---- v4: drawer, modal, tree, kitchen, compare, theme, MCP ---- */
+const SLOTS=['Breakfast','Lunch','Dinner','Snack'];
+const FONTS={sans:'Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif',serif:'Georgia,"Iowan Old Style",Cambria,serif',mono:'ui-monospace,"SF Mono",Menlo,Consolas,monospace',rounded:'ui-rounded,"SF Pro Rounded",Nunito,"Trebuchet MS",system-ui,sans-serif'};
+const ACC=[['Forest','#315c43'],['Ocean','#2f5d8a'],['Plum','#6b4c8a'],['Terracotta','#b5563a'],['Rose','#b04a6a'],['Ink','#33403f']],PAPERS=[['Soft','#f6f7f2'],['Cream','#f6f0e4'],['Cloud','#f2f5f8'],['White','#ffffff']];
+const TWEAKS=[['＋ Egg',6,.6,5,'1 egg'],['＋ Yoghurt',12,7,4,'yoghurt'],['＋ Beans',9,22,5,'beans'],['＋ Lentils',9,20,6,'lentils'],['＋ Chicken',30,0,7,'chicken'],['− Less oil',0,0,-5,''],['− Smaller portion','x',.75],['＋ Bigger portion','x',1.25]];
+const REC=[['Tomato-onion pasta with egg','🍝',['pasta','tomato','onion','egg'],24,62,14,20,'Boil pasta. Soften onion, add tomato, simmer 8 min. Stir in a soft-scrambled egg off the heat.','Add a second egg or a spoon of yoghurt for more protein.'],
+['Shakshuka-style eggs','🍳',['egg','tomato','onion'],16,10,14,15,'Cook onion and tomato into a sauce, crack in eggs, cover until set. Eat with bread or injera.','Use 3 eggs and go lighter on oil.'],
+['Misir wot','🥘',['lentil|misir','onion','tomato'],18,38,8,35,'Sauté onion dry, add tomato and spices, simmer red lentils until soft.','Lentils carry the protein; use less oil and add gomen.'],
+['Shiro wot','🍲',['shiro','onion','tomato'],17,30,10,25,'Sauté onion, whisk shiro into water, simmer until thick.','Add a boiled egg or yoghurt on the side.'],
+['Gomen with injera','🥬',['gomen','onion','injera'],8,40,5,25,'Steam collards with onion and a little oil. Serve on injera.','Add lentils or an egg to make it a full meal.'],
+['Beef tibs','🥩',['beef|meat|tibs','onion','tomato'],30,8,16,20,'Sear beef cubes hot, add onion and tomato for the last few minutes.','Trim visible fat and use a little less oil.'],
+['Lentil pasta soup','🍜',['lentil|misir','pasta','onion','tomato'],20,55,6,30,'Simmer lentils with onion and tomato, add small pasta for the last 10 minutes.','Great protein for the cost; add yoghurt on the side.'],
+['Yoghurt oats with banana','🥣',['yoghurt|yogurt','oats|oatmeal','banana'],20,55,8,5,'Stir oats into yoghurt, top with banana, rest 10 minutes.','Add nuts or a boiled egg for staying power.'],
+['Chicken rice bowl','🍗',['chicken','rice','onion','tomato'],38,50,9,30,'Cook chicken with onion and tomato, serve over rice.','Double the chicken, halve the rice for more protein.'],
+['Ful on bread','🫘',['bean|ful|chickpea','bread','onion','tomato'],18,48,10,15,'Warm beans with onion and tomato, mash lightly, serve on bread.','Top with an egg.'],
+['Tuna tomato pasta','🐟',['fish|tuna','pasta','tomato','onion'],32,60,8,15,'Cook pasta, fold in tuna with sautéed onion and tomato.','Use half the pasta and add a side salad.']];
+let cur=null,mSlot='Snack',mEd=false;
+const ago=d=>Math.round((new Date(iso(new Date())+'T00:00')-new Date(d+'T00:00'))/864e5);
+const MCP={configured:()=>!!(S.mcp.enabled&&S.mcp.url),async ask(ctx){/* TODO: call your MCP server / backend with ctx and return text */throw{code:'not_implemented'}}};
+function mix(h,t,a){const n=parseInt(h.slice(1),16),T=parseInt(t.slice(1),16),m=(x,y)=>Math.round(x+(y-x)*a);return'#'+[m(n>>16,T>>16),m(n>>8&255,T>>8&255),m(n&255,T&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function applyTheme(){const T=S.theme,r=document.documentElement.style;r.setProperty('--green',T.accent);r.setProperty('--green2',mix(T.accent,'#ffffff',.88));r.setProperty('--lime',mix(T.accent,'#ffffff',.72));r.setProperty('--paper',T.paper);r.setProperty('--font',FONTS[T.font]||FONTS.sans)}
+function setTheme(k,v){S.theme[k]=v;applyTheme();save();render()}
+/* typography */
+function setTitle(t){const h=$('pageTitle');h.setAttribute('aria-label',t);h.innerHTML=t.split(' ').map(w=>`<span style="white-space:nowrap">${[...w].map(c=>`<span class="kl" aria-hidden="true">${esc(c)}</span>`).join('')}</span>`).join(' ')}
+let raf=0;document.addEventListener('pointermove',e=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;document.querySelectorAll('#pageTitle .kl').forEach(el=>{const r=el.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),k=Math.exp(-(dx*dx+dy*dy)/24200);el.style.fontWeight=Math.round(500+k*400);el.style.transform=`translateY(${-7*k}px) scale(${1+.1*k})`})})});
+/* streak tree */
+function curStreak(){if(!S.lastLog)return 0;const y=new Date();y.setDate(y.getDate()-1);return S.lastLog===iso(new Date())||S.lastLog===iso(y)?S.streak:0}
+function touchStreak(){const t=iso(new Date());if(S.lastLog===t)return;const y=new Date();y.setDate(y.getDate()-1);S.streak=S.lastLog===iso(y)?S.streak+1:1;S.lastLog=t;S.best=Math.max(S.best||0,S.streak)}
+function treeSvg(st,risk){const n=Math.min(st,30),th=18+n*2.2,lv=st?Math.min(40,st*2+2):0;let l='';
+  for(let i=0;i<lv;i++){const a=i*2.399,r=(6+(i%7)*3+n*.6)*Math.sqrt((i+1)/lv);l+=`<circle cx="${(100+Math.cos(a)*r*1.5).toFixed(1)}" cy="${(140-th+Math.sin(a)*r*.9).toFixed(1)}" r="${6+(i%3)*2}" fill="${i%3?'var(--green)':'var(--lime)'}" opacity="${risk?.5:.92}"/>`}
+  return`<svg viewBox="0 0 200 170" style="width:100%;max-height:190px" role="img" aria-label="Tree grown from a ${st} day streak"><ellipse cx="100" cy="156" rx="62" ry="8" fill="var(--green2)"/>${st?`<path d="M96 156 L98 ${150-th} L102 ${150-th} L104 156Z" fill="#8a6a4d"/>`:'<circle cx="100" cy="151" r="5" fill="#8a6a4d"/>'}<g class="sway">${l}</g></svg>`}
+/* meal drawer + add modal */
+function openMeal(id){const m=S.meals.find(x=>x.id===id);if(!m)return;cur=id;const tv=`${String(Math.floor(m.min/60)).padStart(2,'0')}:${String(m.min%60).padStart(2,'0')}`;
+  $('drawer').innerHTML=`<div class="cardhead"><div><div class="eyebrow">${esc(m.slot||mt(m.min))} · ${fmt(m.min)}</div><h2>${m.icon} Meal details</h2></div><button class="x" onclick="closeAll()" aria-label="Close">✕</button></div>
+<div class="fld"><label>Name</label><input value="${esc(m.text)}" onchange="upd('text',this.value)"></div>
+<div class="row3" style="grid-template-columns:1fr 1fr"><div class="fld"><label>Meal</label><select onchange="upd('slot',this.value)">${SLOTS.map(x=>`<option${x===(m.slot||mt(m.min))?' selected':''}>${x}</option>`).join('')}</select></div><div class="fld"><label>Time</label><input type="time" value="${tv}" onchange="updT(this.value)"></div></div>
+<div class="fld"><label>Recipe / ingredients</label><textarea rows="4" onchange="upd('ing',this.value)" placeholder="Add the recipe here, e.g. 2 eggs, pasta, tomato…">${esc(m.ing||'')}</textarea></div>
+<div class="fld"><label>Notes</label><textarea rows="2" onchange="upd('note',this.value)">${esc(m.note||'')}</textarea></div>
+<div class="eyebrow" style="margin:4px 0 8px">NUTRITION (EDITABLE)</div>
+<div class="row3">${['p','c','f'].map((k,i)=>`<div class="fld"><label>${['Protein g','Carbs g','Fat g'][i]}</label><input type="number" step="0.5" value="${Math.round(m[k]*10)/10}" onchange="updM('${k}',this.value)"></div>`).join('')}</div>
+<p class="muted" style="font-size:11px;margin:-4px 0 14px">≈ ${Math.round(m.p*4+m.c*4+m.f*9)} kcal · rough estimate</p>
+<div class="eyebrow" style="margin-bottom:8px">TWEAK THIS MEAL</div><div class="pills">${TWEAKS.map((t,i)=>`<button class="pill" onclick="tweak(${i})">${t[0]}</button>`).join('')}</div>
+<div style="display:flex;gap:8px;margin-top:18px"><button class="btn secondary" onclick="reest()">↻ Re-estimate from recipe</button><button class="btn ghost" onclick="delMeal('${m.id}')">Delete</button></div>`;
+  $('drawer').classList.add('open');$('scrim').classList.add('open')}
+const curM=()=>S.meals.find(x=>x.id===cur);
+function upd(k,v){const m=curM();if(!m)return;m[k]=v;save();render()}
+function updT(v){const m=curM(),[h,mm]=v.split(':').map(Number);if(!m||isNaN(h))return;m.min=h*60+mm;save();render()}
+function updM(k,v){const m=curM();if(!m)return;m[k]=Math.max(0,parseFloat(v)||0);save();render();openMeal(cur)}
+function tweak(i){const m=curM(),t=TWEAKS[i];if(!m)return;
+  if(t[1]==='x'){m.p*=t[2];m.c*=t[2];m.f*=t[2]}else{m.p=Math.max(0,m.p+t[1]);m.c=Math.max(0,m.c+t[2]);m.f=Math.max(0,m.f+t[3]);if(t[4]){m.ing=(m.ing?m.ing+', ':'')+t[4];m.items=[...(m.items||[]),...parse(t[4]).items]}}
+  save();render();openMeal(cur);toast('Meal updated.')}
+function reest(){const m=curM();if(!m)return;const r=parse(m.text+', '+(m.ing||''));Object.assign(m,{p:r.p,c:r.c,f:r.f,items:r.items,icon:r.icon||m.icon});save();render();openMeal(cur);toast('Re-estimated from the recipe.')}
+function closeAll(){cur=null;$('drawer').classList.remove('open');$('scrim').classList.remove('open');closeModal()}
+function closeModal(){$('modal').classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+function openAdd(){openModal({name:$('foodInput').value.trim()})}
+function openModal(pre={}){mSlot=pre.slot||curSlot;mEd=pre.p!=null;const d=new Date(),nm=d.getHours()*60+d.getMinutes(),mn=mSlot===mt(nm)?nm:DEFMIN[mSlot],tv=`${String(Math.floor(mn/60)).padStart(2,'0')}:${String(mn%60).padStart(2,'0')}`,v=k=>mEd?Math.round(pre[k]):'';
+  $('modalBox').innerHTML=`<div class="cardhead"><h2 id="mTitle">Add to ${mSlot}</h2><button class="x" onclick="closeModal()" aria-label="Close">✕</button></div>
+<div class="pills" id="mSlots" style="margin:0 0 14px">${SLOTS.map(x=>`<button class="pill${x===mSlot?' selected':''}" onclick="setMSlot('${x}')">${x}</button>`).join('')}</div>
+<div class="fld"><label>What did you eat?</label><input id="mName" value="${esc(pre.name||'')}" oninput="mEst()" placeholder="e.g. Tomato pasta"></div>
+<div class="portion"></div><div class="pills picker" data-for="mName" style="margin:0 0 12px"></div>
+<div class="fld"><label>Recipe / ingredients (optional)</label><textarea id="mIng" rows="3" oninput="mEst()" placeholder="2 eggs, pasta, tomato, onion… add extra protein if you like">${esc(pre.ing||'')}</textarea></div>
+<div class="fld"><label>Notes (optional)</label><input id="mNote" value="${esc(pre.note||'')}" placeholder="How it felt, where you ate…"></div>
+<div class="row3"><div class="fld"><label>Time</label><input type="time" id="mTime" value="${tv}"></div><div class="fld"><label>Protein g</label><input type="number" id="mP" value="${v('p')}" oninput="mEd=true"></div><div class="fld"><label>Carbs g</label><input type="number" id="mC" value="${v('c')}" oninput="mEd=true"></div></div>
+<div class="row3"><div class="fld"><label>Fat g</label><input type="number" id="mF" value="${v('f')}" oninput="mEd=true"></div></div>
+<p class="muted" style="font-size:11px;margin:0 0 14px">Nutrition is auto-estimated from the name and recipe. Edit it if you know better.</p>
+<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveModal()">Add meal</button></div>`;
+  $('modal').classList.add('open');pickers();mEst();setTimeout(()=>$('mName').focus(),50)}
+function setMSlot(x){mSlot=x;$('mTitle').textContent='Add to '+x;document.querySelectorAll('#mSlots .pill').forEach(p=>p.classList.toggle('selected',p.textContent===x))}
+function mEst(){if(mEd)return;const r=parse($('mName').value+', '+$('mIng').value);$('mP').value=r.p?Math.round(r.p):'';$('mC').value=r.c?Math.round(r.c):'';$('mF').value=r.f?Math.round(r.f):''}
+function saveModal(){const n=$('mName').value.trim();if(!n){toast('Give the meal a name.');return}
+  const [h,mm]=($('mTime').value||'12:00').split(':').map(Number),ing=$('mIng').value.trim(),r=parse(n+', '+ing),num=i=>Math.max(0,parseFloat($(i).value)||0);
+  S.meals.push({id:'m'+Date.now()+Math.floor(Math.random()*1e3),text:n.charAt(0).toUpperCase()+n.slice(1),slot:mSlot,min:h*60+mm,items:r.items,reason:S.reason,p:num('mP'),c:num('mC'),f:num('mF'),icon:r.icon||'🍽️',ing,note:$('mNote').value.trim(),unk:[]});
+  touchStreak();save();$('foodInput').value='';closeModal();render();
+  const bad=avoidList().find(a=>(n+' '+ing).toLowerCase().includes(a));toast(bad?`Added. Heads up: mentions “${bad}” from your avoid list.`:`Added to ${mSlot}.`)}
+/* kitchen */
+function addKitchen(){$('kIn').value.split(/,|\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!S.pantry.some(y=>y.toLowerCase()===x.toLowerCase()))S.pantry.push(x)});$('kIn').value='';save();render()}
+let ALL=REC,editing=false;
+const ANIMAL=/\b(egg(?!plant)|yoghurt|yogurt|(?<!(soy|oat|coconut) )milk|cheese|ayib|beef|meat|lamb|chicken|doro|tibs|kitfo|fish|tuna|(?<!peanut )butter|kibbeh)/i,ok=t=>!S.fast||!ANIMAL.test(t);
+const VEG=['lentils, teff injera, testi soya','carrot, gomen, sweet potato','orange, tomato, green pepper','fortified foods; on long fasts ask a pharmacist about B12','gomen, chickpeas, sesame','beans, kolo, vegetables'];
+const src=i=>(S.fast?VEG:SRC)[i];
+const ctx=()=>`\nKitchen: ${S.pantry.join(', ')||'empty'}. Selected today: ${S.pick?.items.join(', ')||'none'}. ${S.fast?'The user is FASTING (Ethiopian fasting): suggest only vegan food, no meat, fish, eggs or dairy. Never push them to break the fast.':'The user is not fasting.'}`;
+function addRecipe(r){const n=String(r.name||'').trim(),ing=[].concat(r.ingredients||[]).join(', '),steps=[].concat(r.steps||[]).join('\n');if(!n||!ing)return toast('Add a name and ingredients.');const k=n.toLowerCase();S.skip=S.skip.filter(x=>x!==k);chg('mine',[...S.mine.filter(x=>x.n.toLowerCase()!==k),{n,ing,steps,p:+r.protein||0,c:+r.carbs||0,f:+r.fat||0}]);toast('Recipe saved.')}
+async function chef(){const o=$('aiOut');o.textContent='Thinking…';try{const sample=window.claude&&await claude.use('sample');if(!sample){o.textContent='The AI helper isn’t connected in this copy. You can still add recipes below.';return}
+ const r=await sample(`Suggest one recipe. Request: ${$('aiQ').value||'anything good'}.${ctx()}\nPrefer kitchen ingredients. Reply with JSON only: {"name":"","ingredients":["ingredient name"],"steps":["step with amounts"],"protein":0,"carbs":0,"fat":0}`,{modelTier:'quick',cache:false});
+ const x=JSON.parse((r.text??r).match(/\{[\s\S]*\}/)[0]);if(!ok([x.name,x.ingredients,x.steps].join(' '))){o.textContent='That idea was not fasting-friendly. Ask again.';return}
+ o.innerHTML=`<p><b>${esc(x.name)}</b></p><p>Ingredients: ${esc([].concat(x.ingredients).join(', '))}</p><p>${esc([].concat(x.steps).join('\n'))}</p><button class="btn secondary">Save to my recipes</button>`;o.querySelector('button').onclick=()=>addRecipe(x)}catch(e){o.textContent='Couldn’t get a recipe. Please try again.'}}
+const QUICK=['tomato','onion','injera','dabo','egg','lentil','shiro','pasta','rice','potato','cabbage','chicken','tuna','carrot','chickpea'];
+const SPICE=[['Spice up shiro','Finish with a little niter kibbeh, garlic and sliced green chilli.'],['Try: tomato egg sils','Cook onion, tomato and berbere, then crack in eggs. You would need: egg, tomato, onion.'],['Brighten misir wot','A squeeze of lemon and fresh ginger right at the end.'],['Upgrade pasta','Fry berbere and garlic in the oil before adding tomato.'],['Better firfir','Add testi soya or a boiled egg for more protein.'],['Fresher gomen','Add garlic, ginger and green pepper in the last 3 minutes.']];
+function pickItem(i){const x=S.pantry[i],p=S.pick.items;chg('pick',{d:today(),items:p.includes(x)?p.filter(y=>y!==x):[...p,x]})}
+const norm=s=>s.toLowerCase().replace(/[\d.\/]+\s*(g|kg|ml|cups?|tbsp|tsp)?\b/g,'').trim().replace(/oes$/,'o').replace(/s$/,'');
+function forget(i){const k=ALL[i][0].toLowerCase();S.skip.push(k);S.mine=S.mine.filter(x=>x.n.toLowerCase()!==k);save();render()}
+function cookLog(i){const r=ALL[i];openModal({name:r[0],ing:r[2].map(k=>k.split('|')[0]).join(', '),note:r[7],p:r[3],c:r[4],f:r[5]})}
+function renderMore(){
+  const st=curStreak(),risk=st>0&&S.lastLog!==iso(new Date());
+  $('tree').innerHTML=treeSvg(st,risk);$('treeTag').textContent=st+(st===1?' day streak':' day streak');
+  $('treeTitle').textContent=st?['Sprouting','Growing sapling','Young tree','Strong tree','Thriving tree'][st<3?0:st<7?1:st<14?2:st<30?3:4]:'Plant your seed';
+  $('treeNote').textContent=risk?'Log a meal today to protect your tree.':st?`Protected today ✓ · best streak ${S.best} days`:S.best?'Your tree reset. Start a new one today.':'Log a meal to plant it.';
+  const avg=(a,b)=>{const r=S.weights.filter(w=>{const g=ago(w.d);return g>=a&&g<b});return r.length?r.reduce((x,w)=>x+w.kg,0)/r.length:null};
+  const rows=[['Last month',avg(30,60)],['This month',avg(0,30)],['Last week',avg(7,14)],['This week',avg(0,7)],['Goal',S.goalW]].filter(x=>x[1]!=null);
+  if(rows.length<2)$('cmpBars').innerHTML='<div class="empty">Log your weight on a few different days to compare weeks and months. A goal weight in Preferences adds a target bar.</div>';
+  else{const vs=rows.map(x=>x[1]),lo=Math.min(...vs)-1,sp=Math.max(...vs)+1-lo;$('cmpBars').innerHTML=rows.map(([n,v])=>`<div class="cmp${n==='Goal'?' alt':''}"><span>${n}</span><div class="bar2"><i style="width:${(12+(v-lo)/sp*85).toFixed(0)}%"></i></div><b>${v.toFixed(1)} kg</b></div>`).join('')}
+  const d=(a,b)=>a!=null&&b!=null?`${a-b>0?'+':''}${(a-b).toFixed(1)} kg`:null,dw=d(avg(0,7),avg(7,14)),dm=d(avg(0,30),avg(30,60));
+  $('cmpNote').textContent=[dw&&`This week vs last week: ${dw}`,dm&&`This month vs last month: ${dm}`].filter(Boolean).join('  ·  ');
+  if(!S.pick||S.pick.d!==today())S.pick={d:today(),items:[]};S.pick.items=S.pick.items.filter(x=>S.pantry.includes(x));
+  $('kEdit').textContent=editing?'Done':'Edit list';
+  $('kPantry').innerHTML=S.pantry.map((x,i)=>`<button class="pill${S.pick.items.includes(x)?' selected':''}" aria-pressed="${S.pick.items.includes(x)}" onclick="${editing?`rmPantry(${i})`:`pickItem(${i})`}">${S.pick.items.includes(x)?'✓ ':''}${esc(x)}${editing?' ×':''}</button>`).join('')||'<span class="empty">Nothing saved yet.</span>';
+  $('kQuick').innerHTML=QUICK.filter(q=>ok(q)&&!S.pantry.some(x=>norm(x)===norm(q))).map(q=>`<button class="pill" onclick="tryAdd('${q}')">+ ${q}</button>`).join('');
+  const ideas=SPICE.filter(x=>ok(x.join(' '))),idea=ideas[(S.spice||0)%ideas.length];$('spice').innerHTML=`<p><b>${idea[0]}</b><br><span class="muted">${idea[1]}</span></p><button class="btn ghost" onclick="chg('spice',(S.spice||0)+1)">Another idea</button>`;
+  const P=S.pantry.map(norm).filter(Boolean),has=k=>k.split('|').some(a=>P.some(x=>x.includes(a)||a.includes(x)));
+  S.mine=S.mine||[];S.skip=S.skip||[];S.meals.filter(m=>m.ing&&m.ing.trim()).forEach(m=>{const n=m.text.trim(),key=n.toLowerCase();if(S.skip.includes(key)||REC.some(r=>r[0].toLowerCase()===key))return;const x=S.mine.find(y=>y.n.toLowerCase()===key);if(x)Object.assign(x,{ing:m.ing,p:m.p,c:m.c,f:m.f});else S.mine.push({n,ing:m.ing,p:m.p,c:m.c,f:m.f})});
+  ALL=[...REC,...S.mine.map(x=>[x.n,'⭐',x.ing.split(/,|\n|\band\b/).map(norm).filter(Boolean),Math.round(x.p),Math.round(x.c),Math.round(x.f),0,x.steps||'Your recipe: '+x.ing,'Saved from a meal you logged.',1])];
+  const picks=S.pick.items.map(norm),hit=k=>k.split('|').some(a=>picks.some(x=>x.includes(a)||a.includes(x)));
+  const list=ALL.map((r,i)=>({r,i,u:r[2].filter(hit).length,ms:r[2].filter(k=>!has(k)).map(k=>k.split('|')[0])})).filter(x=>x.u&&ok(x.r[0]+' '+x.r[2].join(' ')+' '+x.r[7])).sort((a,b)=>b.u-a.u||a.ms.length-b.ms.length).slice(0,5);
+  $('recipes').innerHTML=list.map(({r,i,ms})=>`<div class="item"><b>${r[1]} ${esc(r[0])}</b> <span class="tag">${r[3]} g protein</span><div class="muted">${ms.length?'Missing: '+esc(ms.join(', ')):'You have everything.'}</div><div class="muted" style="white-space:pre-wrap">${esc(r[7])}</div><button class="btn secondary" onclick="cookLog(${i})">Log it</button>${r[9]?` <button class="btn ghost" onclick="forget(${i})">Remove</button>`:''}</div>`).join('')||`<p class="empty">${picks.length?'No recipe uses that yet. Log a meal with those ingredients and it will show here.':'Tap an ingredient above to see ideas.'}</p>`;
+  $('swatches').innerHTML=ACC.map(([n,c])=>`<button class="pill${S.theme.accent===c?' selected':''}" onclick="setTheme('accent','${c}')"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></i>${n}</button>`).join('')+`<label class="pill">Custom <input type="color" value="${S.theme.accent}" onchange="setTheme('accent',this.value)" style="vertical-align:middle;border:0;width:22px;height:18px;padding:0;background:none"></label>`;
+  $('papers').innerHTML=PAPERS.map(([n,c])=>`<button class="pill${S.theme.paper===c?' selected':''}" onclick="setTheme('paper','${c}')"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};border:1px solid #ccc;margin-right:6px"></i>${n}</button>`).join('');
+  $('fonts').innerHTML=Object.keys(FONTS).map(k=>`<button class="pill${S.theme.font===k?' selected':''}" style="font-family:${FONTS[k]};font-size:15px" onclick="setTheme('font','${k}')">Aa ${k}</button>`).join('');
+}
+/* ---- render ---- */
+function row(m){const has=m.p||m.c||m.f;
+  return`<div class="meal" tabindex="0" role="button" style="cursor:pointer" onclick="openMeal('${m.id}')" onkeydown="if(event.key==='Enter')openMeal('${m.id}')"><div class="foodicon">${m.photo?`<img src="${m.photo}" alt="">`:m.icon}</div><div class="mealinfo"><b>${esc(m.text)}</b><small>${m.slot||mt(m.min)} · ${fmt(m.min)} · ${esc(m.reason)}${m.ing?' · 📝 recipe':''}${(m.items||[]).some(x=>LOWV.includes(x))?' · ⚠ low-value':''}${m.unk&&m.unk.length?' · no estimate for: '+esc(m.unk.join(', ')):''}</small></div><div class="mealmeta">${has?Math.round(m.p)+'g <small>protein</small>':'— <small>no estimate</small>'}</div><button class="x" aria-label="Delete entry" onclick="event.stopPropagation();delMeal('${m.id}')">✕</button></div>`}
+function render(){
+  const t=tot(),g=S.goals,pp=t.p/g.p,rp=Math.min(pp,1)*100,list=[...S.meals].sort((a,b)=>a.min-b.min);
+  $('proteinPct').textContent=Math.round(pp*100)+'%';
+  $('ring').style.background=`conic-gradient(var(--lime) 0 ${rp}%,#ffffff25 ${rp}% 100%)`;
+  [['protein','p'],['carb','c'],['fat','f']].forEach(([n,k])=>{$(n+'Text').textContent=`${Math.round(t[k])} / ${g[k]} g`;$(n+'Bar').style.width=Math.min(100,t[k]/g[k]*100)+'%'});
+  const rows=list.map(row).join(''),kcal=Math.round(t.p*4+t.c*4+t.f*9);
+  $('mealList').innerHTML=rows||'<div class="empty">Nothing logged yet today. Add your first meal above.</div>';
+  $('diaryContent').innerHTML=rows?rows+`<p class="muted" style="font-size:11px;margin:14px 0 0">Today: <b>${kcal} kcal</b> · ${Math.round(t.p)} g protein · ${Math.round(t.c)} g carbs · ${Math.round(t.f)} g fat. Estimates use rough typical servings and are stored only in this browser.</p>`:'<p class="empty">Your entries appear here as you log them.</p>';
+  const days=[...[...Array(6).fill(0),...S.hist].slice(-6),Math.round(pp*100)],hits=days.filter(v=>v>=60).length;
+  $('chart').innerHTML=days.map((v,i)=>{const d=new Date();d.setDate(d.getDate()-(days.length-1-i));return`<div class="day${v>=60?' hit':''}${i===days.length-1?' today':''}"><i style="height:${Math.min(100,Math.max(v,0))}%" title="${v}% of protein goal"></i><small>${d.toLocaleDateString('en-US',{weekday:'short'})}</small></div>`}).join('');
+  $('weekTag').textContent=`${hits} of ${days.length} days on track`;$('hitRate').textContent=Math.round(hits/days.length*100)+'%';
+  $('waterV').textContent=S.water;$('checkins').textContent=S.checkins+' total';
+  document.querySelectorAll('#energyPills .pill').forEach(p=>p.classList.toggle('selected',lbl(p)===S.energy));
+  document.querySelectorAll('#reasonPills .pill').forEach(p=>p.classList.toggle('selected',lbl(p)===S.reason));
+  $('planRows').innerHTML=S.plan.map((x,i)=>`<div class="planrow"><span>${x.slot} · ${esc(x.t)}</span><span><b>${x.time}</b> &nbsp;<button class="link" onclick="logPlanned(${i})">Log</button></span></div>`).join('');
+  $('pantry').innerHTML=S.pantry.map((x,i)=>`<button class="pill" title="Remove" onclick="rmPantry(${i})">${esc(x)} <span class="rm">×</span></button>`).join('')||'<span class="empty">Pantry is empty.</span>';
+  $('shop').innerHTML=S.shop.map((x,i)=>`<div class="planrow shopitem${x.d?' done':''}" role="checkbox" aria-checked="${x.d}" tabindex="0" onclick="togShop(${i})" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();togShop(${i})}"><span>${x.d?'☑':'☐'} ${esc(x.n)}</span><b>${esc(x.q)}</b></div>`).join('')||'<div class="empty">List is empty.</div>';
+  $('gP').value=g.p;$('gC').value=g.c;$('gF').value=g.f;$('avoid').value=S.avoid||'';$('remind').checked=!!S.remind;$('gW').value=S.goalW||'';renderExtra();renderMore();extra();API.save(S);
+}
+
+const NK=['Iron','Vitamin A','Vitamin C','B12','Calcium','Fibre'],NV={injera:[25,0,0,0,10,15],'injera firfir':[30,10,8,0,12,18],'dabo firfir':[15,8,6,0,6,8],sils:[6,15,20,0,3,8],'testi soya':[30,0,0,0,15,15],kinche:[10,0,0,0,3,25],'kik wot':[20,3,5,0,4,35],atkilt:[6,60,50,0,6,18],ayib:[1,5,0,20,12,0],kolo:[12,0,0,0,4,25],shiro:[20,5,5,0,8,25],misir:[30,3,8,0,4,40],gomen:[10,70,60,0,20,18],egg:[6,10,0,40,4,0],milk:[0,10,0,45,25,0],yoghurt:[0,4,0,35,25,0],cheese:[1,8,0,15,20,0],beef:[18,0,0,90,2,0],tibs:[18,5,10,90,2,3],'doro wot':[12,15,8,20,4,8],fish:[8,3,0,90,3,0],chicken:[6,2,0,15,2,0],beans:[20,0,3,0,8,35],fruit:[3,10,60,0,3,10],banana:[2,1,12,0,1,11],veg:[6,50,40,0,5,15],avocado:[3,3,15,0,2,35],potato:[6,0,25,0,2,12],bread:[8,0,0,0,5,8],oats:[10,0,0,0,3,15],genfo:[10,5,0,0,4,15]};
+const SRC=['lentils, teff injera, soya','carrot, gomen, sweet potato','orange, tomato, guava, green pepper','egg, milk, meat, fish','milk, yoghurt, ayib, gomen','beans, kolo, vegetables'];
+const COMMON=['Injera','Shiro','Sils','Injera firfir','Dabo firfir','Testi soya','Misir','Kik wot','Gomen','Atkilt','Doro wot','Tibs','Kinche','Genfo','Ayib','Kolo','Egg','Dabo','Coffee'];
+const TRY=[['Carrots',1],['Oranges',2],['Eggs',3],['Yoghurt',4],['Lentils',0],['Gomen',1],['Kolo',5],['Tomatoes',2]];
+const D={motto:'Dir biyabir anbessa yasir.',name:'',log:[],foods:[],hide:[],dark:false,compact:false,scale:100,radius:19,start:'overview',waterGoal:2},BASE=DB.slice();
+function chg(k,v){S[k]=v;save();render()}
+function editMotto(){openBox('Your motto',`<div class="fld"><input id="mt" value="${esc(S.motto)}"></div><button class="btn" onclick="chg('motto',$('mt').value);closeModal()">Save</button>`)}
+function openBox(t,b){$('modalBox').innerHTML=`<h2>${t}</h2>${b}`;$('modal').classList.add('open')}
+function pickers(){document.querySelectorAll('.picker').forEach(box=>{const el=$(box.dataset.for),parts=()=>el.value.split(',').map(x=>x.trim()).filter(Boolean);
+ box.innerHTML='';[...COMMON,...S.foods.map(f=>f.n)].forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.className='pill'+(parts().includes(n)?' selected':'');b.onclick=()=>{const a=parts();el.value=(a.includes(n)?a.filter(x=>x!==n):[...a,n]).join(', ');b.classList.toggle('selected');if(el.id==='mName')mEst()};box.append(b)})})}
+function addFood(){const v=i=>$(i).value.trim();if(!v('fn'))return;chg('foods',[...S.foods,{n:v('fn'),p:+v('fp')||0,c:+v('fc')||0,f:+v('ff')||0}])}
+function tryAdd(n){if(!S.pantry.includes(n))chg('pantry',[...S.pantry,n])}
+function extra(){for(const k in D)if(S[k]===undefined)S[k]=structuredClone(D[k]);
+ DB.splice(0,DB.length,...S.foods.map(f=>[new RegExp('\\b'+f.n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'),f.n.toLowerCase(),'🍽️',f.p,f.c,f.f,1]),...BASE);
+ document.body.classList.toggle('dark',S.dark);document.body.classList.toggle('compact',S.compact);document.body.style.zoom=S.scale/100;document.documentElement.style.setProperty('--r',S.radius+'px');
+ $('motto').textContent=S.motto;document.querySelector('.profile strong').textContent=S.name||'Your space';pickers();
+ const from=iso(new Date(Date.now()-6*864e5)),week=[...S.log.filter(m=>m.d>=from),...S.meals.map(m=>({...m,d:iso(new Date())}))],days=new Set(week.map(m=>m.d)).size||1;
+ const pct=NK.map((_,i)=>Math.round(week.flatMap(m=>m.items||[]).reduce((a,x)=>a+(NV[x]?.[i]||0),0)/days));
+ const low=pct.map((v,i)=>v<60?i:-1).filter(i=>i>=0);
+ $('vit').innerHTML=week.length?NK.map((n,i)=>`<div class="cmp${pct[i]<60?' alt':''}"><span>${n}</span><div class="bar2"><i style="width:${Math.min(100,pct[i])}%"></i></div><b>${pct[i]}%${pct[i]<60?' low':''}</b></div>`).join('')+'<p class="muted">Rough daily average over logged days, from listed foods only. Not a diagnosis of deficiency.</p>':'<p class="empty">Log a meal to see this.</p>';
+ $('vitShort').innerHTML=!week.length?'<p class="empty">Log a meal to see this.</p>':low.length?low.map(i=>`<span class="pill">${NK[i]} ${pct[i]}%</span>`).join(' '):'<p>Nothing is low.</p>';
+ $('vitRec').innerHTML=week.length&&low.length?low.map(i=>`<div class="planrow"><span><b>${NK[i]} is low</b><br>Try ${src(i)}</span></div>`).join(''):'<p class="empty">'+(week.length?'You are covering all six.':'Log meals to get recommendations.')+'</p>';
+ mcpUI();sizes();document.body.classList.toggle('exact',!!S.exact);
+ if(!S.exact){const t=tot();for(const [n,k] of [['protein','p'],['carb','c'],['fat','f']]){const q=t[k]/S.goals[k];$(n+'Text').textContent=!q?'Nothing yet':q<.4?'A start':q<.8?'Getting there':'Plenty'}}
+ if(!S.simple){S.simple=true;S.hide=[...new Set([...S.hide,'VITAMINS & MINERALS','WEEKLY MOMENTUM','BODY & RECOVERY','AI DIET AUDITOR',"TONIGHT'S SUGGESTION"])];document.querySelectorAll('#overview .card .eyebrow').forEach(e=>e.closest('.card').hidden=S.hide.includes(e.textContent))}
+ document.querySelectorAll('.fastbox').forEach(b=>b.innerHTML=`<button class="pill${S.fast?' selected':''}" aria-pressed="${!!S.fast}" onclick="chg('fast',!S.fast)">${S.fast?'✓ Fasting: vegan ideas only':'I’m fasting'}</button>`);
+ if(S.fast)document.querySelectorAll('#overview .card .eyebrow').forEach(e=>{if(e.textContent.startsWith('TONIGHT'))e.closest('.card').hidden=true});
+ $('mineList').innerHTML=(S.mine||[]).map(x=>[x,ALL.findIndex(r=>r[9]&&r[0]===x.n)]).filter(([x])=>ok(x.n+' '+x.ing+' '+(x.steps||''))).map(([x,i])=>`<div class="item"><b>${esc(x.n)}</b><div class="muted">${esc(x.ing)}</div><div class="muted" style="white-space:pre-wrap">${esc(x.steps||'')}</div><button class="btn secondary" onclick="cookLog(${i})">Log it</button> <button class="btn ghost" onclick="forget(${i})">Remove</button></div>`).join('')||'<p class="empty">No saved recipes yet.</p>';
+ const has=n=>S.pantry.some(x=>x.toLowerCase().includes(n.toLowerCase().replace(/(es|s)$/,'')));
+ $('tryNext').innerHTML=TRY.filter(([n])=>ok(n)&&!has(n)).sort((a,b)=>low.includes(b[1])-low.includes(a[1])).slice(0,4).map(([n,i])=>`<div class="item"><b>${n}</b> <span class="tag">${NK[i]}</span><div class="muted">${low.includes(i)?'You have been low on this lately.':'A good source to keep around.'}</div><button class="btn ghost" onclick="tryAdd('${n}')">+ Add to my kitchen</button></div>`).join('')||'<p class="empty">Your kitchen covers these.</p>';
+ const f14=iso(new Date(Date.now()-13*864e5)),cnt={};[...S.log.filter(m=>m.d>=f14),...S.meals].forEach(m=>(m.items||[]).forEach(x=>{const k=x+' ('+m.slot+')';cnt[k]=(cnt[k]||0)+1}));
+ $('pattern').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`<div class="planrow"><span>${esc(k)}</span><b>${v}×</b></div>`).join('')||'<p class="empty">No pattern yet.</p>';
+ const avg=(a,b)=>{const r=S.weights.filter(w=>ago(w.d)>=a&&ago(w.d)<b);return r.length?r.reduce((s,w)=>s+w.kg,0)/r.length:null},L=avg(7,14),T=avg(0,7),mx=Math.max(L||0,T||0),mn=Math.min(L||mx,T||mx)-3;
+ const bar=(n,v)=>`<div><b>${v?v.toFixed(1)+' kg':'No entry'}</b><i style="height:${v?Math.max(8,(v-mn)/(mx-mn)*100):2}px"></i>${n}</div>`;
+ $('wk').innerHTML=$('wk2').innerHTML=bar('Last week',L)+bar('This week',T)+(L&&T?`<b>${T>L?'+':''}${(T-L).toFixed(1)} kg</b>`:'');
+ document.querySelectorAll('#overview .card .eyebrow').forEach(e=>e.closest('.card').hidden=S.hide.includes(e.textContent));
+ const inp=(l,k,t,x='')=>`<div class="planrow"><span>${l}</span><input class="field" type="${t}" ${t==='checkbox'?(S[k]?'checked':''):`value="${esc(S[k])}"`} ${x} onchange="chg('${k}',${t==='checkbox'?'this.checked':t==='text'?'this.value':'+this.value'})"></div>`;
+ $('prefs').innerHTML=inp('Your name','name','text')+inp('Motto','motto','text')+inp('Show grams and calories (optional)','exact','checkbox')+inp('Dark mode','dark','checkbox')+inp('Compact layout','compact','checkbox')+inp('Text size %','scale','number','min="80" max="140"')+inp('Corner roundness','radius','number','min="0" max="32"')+inp('Water goal (L)','waterGoal','number','step="0.25"')+
+ `<div class="planrow"><span>Start page</span><select onchange="chg('start',this.value)">${Object.keys(titles).map(p=>`<option${p===S.start?' selected':''}>${p}</option>`).join('')}</select></div><p><b>Cards on Overview</b></p>`+
+ [...document.querySelectorAll('#overview .card .eyebrow')].map(e=>`<label class="pill"><input type="checkbox" ${e.closest('.card').hidden?'':'checked'} onchange="chg('hide',this.checked?S.hide.filter(x=>x!=='${e.textContent}'):[...S.hide,'${e.textContent}'])"> ${e.textContent.toLowerCase()}</label>`).join(' ')+
+ `<p><b>My own foods</b> (protein, carbs, fat in grams)</p><div class="addrow"><input id="fn" placeholder="Food"><input id="fp" class="field" placeholder="P"><input id="fc" class="field" placeholder="C"><input id="ff" class="field" placeholder="F"><button class="btn" onclick="addFood()">Add</button></div>`+S.foods.map((f,i)=>`<button class="pill" onclick="S.foods.splice(${i},1);save();render()">${esc(f.n)} ×</button>`).join('');
+ $('waterV').textContent=S.water+' / '+S.waterGoal}
+/* MCP UI only: backend to be added later */
+const PERM={meals:'Meals',weight:'Weight',kitchen:'Kitchen and shopping',plan:'Meal planner',vitamins:'Vitamins',motto:'Motto',settings:'Settings'};
+function mcpUI(){const M=S.mcp,a=M.allow||{},set=document.activeElement;if($('mcpBox').contains(set)&&set.matches('input[type=text],input[type=url],input[type=password]'))return;
+ $('mcpBox').innerHTML=`<div class="cardhead"><h2>MCP assistant</h2><span class="tag">${M.enabled?'Saved, waiting for backend':'Off'}</span></div>
+<div class="fld"><label>Connection name</label><input type="text" id="mcpName" value="${esc(M.name)}"></div><div class="fld"><label>Server URL</label><input type="url" id="mcpUrl" value="${esc(M.url)}" placeholder="https://your-server/mcp"></div><div class="fld"><label>Access token (not stored after reload)</label><input type="password" id="mcpTok" value="${esc(M.token||'')}"></div>
+<p><b>What it can view and change</b></p><div class="pills">${Object.entries(PERM).map(([k,n])=>`<label class="pill"><input type="checkbox" data-perm="${k}" ${a[k]===false?'':'checked'}> ${n}</label>`).join('')}</div>
+<p><label><input type="checkbox" id="mcpAsk" ${M.ask===false?'':'checked'}> Ask me before it changes anything</label></p><p><label><input type="checkbox" id="mcpOn" ${M.enabled?'checked':''}> Turn on MCP assistant</label></p>
+<button class="btn" onclick="saveMcp()">Save</button> <button class="btn ghost" onclick="toast('No backend yet, so there is nothing to test.')">Test connection</button> <button class="btn ghost" onclick="chg('mcp',seed().mcp)">Disconnect</button>`}
+function saveMcp(){const allow={};document.querySelectorAll('[data-perm]').forEach(c=>allow[c.dataset.perm]=c.checked);
+ S.mcp={...S.mcp,name:$('mcpName').value.trim(),url:$('mcpUrl').value.trim(),token:$('mcpTok').value,allow,ask:$('mcpAsk').checked,enabled:$('mcpOn').checked};document.activeElement.blur();save();render();toast('MCP settings saved.')}
+const GROUPS=[[['kitchen','Kitchen'],['diary','Food diary']],[['insights','Insights'],['vitamins','Vitamins']]];
+GROUPS.forEach(g=>g.forEach(([id])=>$(id).insertAdjacentHTML('afterbegin','<div class="subtabs">'+g.map(([p,n])=>`<button class="pill${p===id?' selected':''}" onclick="navigate('${p}')">${n}</button>`).join('')+'</div>')));
+document.querySelector('nav [data-page=kitchen] .navtext').textContent='Food & Kitchen';
+document.querySelectorAll('#overview .eyebrow').forEach(e=>{if(e.textContent.includes('AUDITOR')){const c=e.closest('.card');c.classList.add('audit');c.insertAdjacentHTML('beforeend','<button class="link" onclick="this.textContent=this.parentNode.classList.toggle(\'open\')?\'Show less\':\'View full audit →\'">View full audit →</button>')}});
+function navigate(page){document.body.dataset.p=page;const tab={diary:'kitchen',vitamins:'insights'}[page]||page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===tab));setTitle(titles[page]);window.scrollTo(0,0)}
+document.querySelectorAll('nav button[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
+$('foodInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();logMeal()}});
+$('today').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}).replace(', ',' · ').toUpperCase();
+{const d=new Date();curSlot=mt(d.getHours()*60+d.getMinutes())}applyTheme();render();setTitle(titles.overview);navigate(S.start);$('wDate').value=iso(new Date());
+
+/* ---- backup export/import (legacy copy) ---- */
+function exportData(){
+  const data={...S,mcp:{...S.mcp,token:undefined}};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='nutrios-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('Backup downloaded. Keep it safe.');
+}
+function importData(input){
+  const f=input.files&&input.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const incoming=JSON.parse(rd.result);
+      if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw new Error('bad');
+      const token=S.mcp&&S.mcp.token;
+      S=Object.assign(seed(),incoming);
+      if(token)S.mcp.token=token;
+      save();render();toast('Backup imported.');
+    }catch(e){toast('That file is not a valid NutriOS backup.')}
+    finally{input.value=''}
+  };
+  rd.readAsText(f);
+}
+</script>
+</body>
+</html>
