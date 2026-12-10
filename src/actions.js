@@ -4,9 +4,12 @@ import {
 import { DEFMIN, SLOTS, TWEAKS, titles } from './data.js';
 import { $, esc, lbl, iso, fmt, mt, toast, uuid } from './utils.js';
 import { parse } from './parser.js';
-import { render, setTitle, sizes, pickers, mEst } from './render.js';
+import { render, setTitle, sizes, pickers, mEst, mcpUI } from './render.js';
 import { askHelperAI, analyzePhotoAI, suggestRecipeAI, deletePhoto, MCP } from './ai.js';
 import { hasSupabase } from './supabase.js';
+import {
+  createMcpToken as createMcpTokenRemote, listMcpTokens, revokeMcpToken as revokeMcpTokenRemote, mcpConfig
+} from './mcp.js';
 import { sendMagicLinkNow, signOutNow, syncNow as syncNowRemote, clearQueue, clearRemoteData } from './sync.js';
 
 /* The add/edit modal updates its estimate through data-input="updateEstimate". */
@@ -19,6 +22,7 @@ export function navigate(page) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === tab));
   setTitle(titles[page]);
   window.scrollTo(0, 0);
+  if (page === 'settings') refreshMcpTokens();
 }
 
 export function setSlot(x) { UI.curSlot = x; render(); }
@@ -188,6 +192,7 @@ export async function askHelper() {
   const t = tot(), g = S.goals, W = S.weights.slice(-14).map(w => w.kg).join(', ');
   const log = [...S.meals].sort((a, b) => a.min - b.min).map(m => `- ${m.slot || mt(m.min)} ${fmt(m.min)}: ${m.text} (${Math.round(m.p)}g protein, ${Math.round(m.c)}g carbs, ${Math.round(m.f)}g fat)`).join('\n');
   const prompt = `You are a warm, practical nutrition helper inside a personal food-tracking app. The user says they rarely think about protein and may eat low-value foods (extra fat or sugar with little nutrition). Be encouraging and non-judgmental, never shame, no extreme dieting, and this is not medical advice. Their cuisine includes Ethiopian foods (injera, shiro, misir, gomen, kita, tibs).
+Never invent foods, portions, or nutrition numbers; only use the values in this message. If the request is ambiguous or missing details, ask one short clarifying question instead of guessing. If you suggest an addition or swap, present it as a draft for the user to add themselves, and say plainly that you have not changed anything. Never claim to have logged, edited, or saved data.
 Daily targets: ${g.p} g protein, ${g.c} g carbs, ${g.f} g fat. Foods they avoid: ${S.avoid || 'none stated'}.
 Today's log (values are rough estimates):
 ${log}
@@ -394,16 +399,19 @@ export async function chef() {
   const o = $('aiOut');
   o.textContent = 'Thinking…';
   try {
-    const prompt = `Suggest one recipe. Request: ${$('aiQ').value || 'anything good'}.${ctx()}\nPrefer kitchen ingredients. Reply with JSON only: {"name":"","ingredients":["ingredient name"],"steps":["step with amounts"],"protein":0,"carbs":0,"fat":0}`;
+    const prompt = `Suggest one recipe. Request: ${$('aiQ').value || 'anything good'}.${ctx()}\nPrefer kitchen ingredients. If the request is too vague or missing something that matters (ingredients on hand, time, foods to avoid), ask one short question instead. Never invent nutrition numbers; estimate conservatively. Reply with JSON only: {"name":"","ingredients":["ingredient name"],"steps":["step with amounts"],"protein":0,"carbs":0,"fat":0} or {"needs_clarification":"one short question"}`;
     if (window.claude && window.claude.use) {
       const sample = await window.claude.use('sample');
       if (!sample) { o.textContent = 'The AI helper isn’t connected in this copy. You can still add recipes below.'; return; }
       const r = await sample(prompt, { modelTier: 'quick', cache: false });
-      showChefRecipe(JSON.parse((r.text ?? r).match(/\{[\s\S]*\}/)[0]), o);
+      const parsed = JSON.parse((r.text ?? r).match(/\{[\s\S]*\}/)[0]);
+      if (parsed.needs_clarification) { o.textContent = parsed.needs_clarification; return; }
+      showChefRecipe(parsed, o);
       return;
     }
     const x = await suggestRecipeAI(prompt);
     if (!x) { o.textContent = 'The AI recipe helper needs the Supabase backend (or an authenticated session). You can still add recipes below.'; return; }
+    if (x.needs_clarification) { o.textContent = x.needs_clarification; return; }
     showChefRecipe(x, o);
   } catch (e) { o.textContent = 'Couldn’t get a recipe. Please try again.'; }
 }
@@ -492,6 +500,47 @@ export function saveMcp() {
 export function testMcp() { toast('No backend yet, so there is nothing to test.'); }
 export function disconnectMcp() { chg('mcp', seed().mcp); }
 
+/* ---- AI connections (MCP server) ---- */
+export async function refreshMcpTokens() {
+  if (!hasSupabase || !store.auth.user) { UI.mcpTokens = []; mcpUI(); return; }
+  const r = await listMcpTokens();
+  UI.mcpTokens = r.tokens || [];
+  mcpUI();
+}
+
+export async function createMcpToken() {
+  if (UI.mcpBusy) return;
+  UI.mcpBusy = true;
+  const name = $('mcpTokenName')?.value.trim() || 'AI client';
+  const r = await createMcpTokenRemote(name);
+  UI.mcpBusy = false;
+  if (r.error) { toast(r.error); return; }
+  UI.mcpNewToken = r.token;
+  toast('Token created. Copy it now — it will not be shown again.');
+  await refreshMcpTokens();
+}
+
+export async function revokeMcpToken(id) {
+  const r = await revokeMcpTokenRemote(id);
+  if (r.error) { toast(r.error); return; }
+  toast('Token revoked.');
+  await refreshMcpTokens();
+}
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(String(text || ''));
+    toast('Copied.');
+  } catch (e) {
+    toast('Copy failed. Select the text and copy it manually.');
+  }
+}
+
+export async function copyMcpConfig() {
+  if (!UI.mcpNewToken) { toast('Generate a token first.'); return; }
+  copyText(mcpConfig(UI.mcpNewToken));
+}
+
 /* ---- auth / sync ---- */
 export async function sendMagicLink() {
   if (!hasSupabase) { toast('Add Supabase environment variables first.'); return; }
@@ -505,6 +554,8 @@ export async function sendMagicLink() {
 }
 export async function signOut() {
   await signOutNow();
+  UI.mcpNewToken = '';
+  UI.mcpTokens = [];
   render();
 }
 export async function syncNow() {

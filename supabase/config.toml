@@ -1,8 +1,17 @@
 project_id = "zhxohuenihidtqsbzprc"
 
+[auth]
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/**"]
+
 # The functions verify the user's bearer token themselves; keep platform JWT checks on as well.
 [functions.claude-helper]
 verify_jwt = true
 
 [functions.claude-vision]
 verify_jwt = true
+
+# The MCP server authenticates itself: short-lived Supabase JWTs and long-lived
+# nt_mcp_ tokens (which are not JWTs), so the platform check must stay off.
+[functions.mcp]
+verify_jwt = false

@@ -22,7 +22,10 @@ export const UI = {
   pendingPhotoPath: null,
   resetConfirm: false,
   resetTimer: 0,
-  chefRecipe: null
+  chefRecipe: null,
+  mcpTokens: null,
+  mcpNewToken: '',
+  mcpBusy: false
 };
 
 const sid = () => uuid();

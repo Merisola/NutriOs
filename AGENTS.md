@@ -16,8 +16,9 @@
 - `src/parser.js`: regex food parser; reads the portion multiplier from `UI.portion`.
 - `src/data.js`: food DB, recipes, themes, vitamins, constants.
 - `src/sync.js`: persisted write queue, diffing, conflict handling, remote load, auth entry points.
-- `src/ai.js`: Edge Function calls, photo upload, MCP stub.
-- `src/supabase.js`: optional Supabase client (`null` when env vars are absent).
+- `src/ai.js`: Edge Function calls, photo upload, external MCP client stub.
+- `src/mcp.js`: MCP server URL, connection-token create/list/revoke, client config JSON.
+- `src/supabase.js`: optional Supabase client and `supabaseUrl` (`null` when env vars are absent).
 
 ## State & rendering
 - App state lives at `store.S`, not a module-level `let`, so modules can replace it. Pattern: mutate `store.S` → `save()` → `render()`.
@@ -51,7 +52,10 @@
 - `ai_usage` has RLS with no user policies and is revoked from `anon`/`authenticated`; only the service role can execute the RPC.
 - AI paths require a signed-in Supabase session. `runAudit()` stays local and must work without AI or network.
 - `window.claude` exists only when the page runs inside Claude. Preserve the fallbacks in `askHelper()`, `analyzePhotoAI()`, and `chef()`.
-- MCP settings are stored but `MCP.ask` throws `not_implemented`. Do not treat MCP as live.
+- The app is an MCP **server** at `supabase/functions/mcp`. It must keep `verify_jwt = false` in `supabase/config.toml` because it authenticates itself and long-lived `nt_mcp_…` tokens are not JWTs.
+- MCP tokens are created in Settings, shown once, and stored only as a SHA-256 hash in `public.mcp_tokens` (RLS owner-scoped). The function uses the service role after checking the token/user and scopes every query to that user. Never log or persist raw tokens.
+- MCP tools are draft-first: `estimate_meal` is read-only, `log_meal`/`log_weight` require `confirm:true`, unknown foods need `confirm_unknown:true`, and large weight jumps need `acknowledge_jump:true`. The server never trusts client-supplied macros; it recomputes them from the food table mirrored in `supabase/functions/mcp/index.ts`, which must be updated whenever `src/data.js` changes.
+- The separate "external MCP server (advanced)" settings in the app are still a stub: `MCP.ask` throws `not_implemented`. Do not confuse that client path with the live server.
 - UI copy must stay non-judgmental and "not medical advice". Fasting mode (`S.fast`) must keep suggestions vegan-only, and Ethiopian foods remain core.
 
 ## UI quirks

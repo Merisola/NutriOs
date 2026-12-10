@@ -70,7 +70,7 @@ export async function suggestRecipeAI(prompt) {
   if (!raw) return null;
   try {
     const x = typeof raw === 'string' ? JSON.parse(raw.match(/\{[\s\S]*\}/)[0]) : raw;
-    return x && x.name ? x : null;
+    return x && (x.name || x.needs_clarification) ? x : null;
   } catch (e) {
     return null;
   }

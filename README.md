@@ -41,15 +41,55 @@ Without Supabase values, the production build intentionally tree-shakes the clou
 2. Run `supabase/migrations/20261210090000_init.sql` in the SQL editor (or `supabase db push`).
 3. Set the environment variables above.
 4. Enable the Email provider in Supabase Auth. Under **Authentication → URL Configuration**, set the Site URL and add your deployed URL (and `http://localhost:5173` for development) to the redirect allow list. Magic links work immediately with Supabase's built-in sender, but it is heavily rate-limited — configure your own SMTP (Resend, SendGrid, Postmark, etc.) before other people use the app.
-5. Deploy the AI functions:
+5. Deploy the Edge Functions:
 
 ```bash
 supabase functions deploy claude-helper
 supabase functions deploy claude-vision
+supabase functions deploy mcp
 supabase secrets set ANTHROPIC_API_KEY=... CLAUDE_MODEL=claude-3-5-haiku-latest
 ```
 
-`claude-helper` handles both the eating helper and the recipe helper. `claude-vision` reads a private meal photo.
+`claude-helper` handles both the eating helper and the recipe helper. `claude-vision` reads a private meal photo. `mcp` is the MCP server described below; it authenticates itself, so `supabase/config.toml` sets `verify_jwt = false` for it. Keep that setting.
+
+Push the token table too:
+
+```bash
+supabase db push
+```
+
+### Connect an AI client (MCP server)
+
+NutriOS exposes a remote MCP server at:
+
+```text
+https://<project-ref>.supabase.co/functions/v1/mcp
+```
+
+1. Sign in to the app, open **Settings → AI connections**, and copy the MCP server URL.
+2. Give the connection a name and choose **Generate token**. The `nt_mcp_…` token is shown once; only its SHA-256 hash is stored.
+3. Add the URL and `Authorization: Bearer <token>` to your MCP client, or use **Copy config** for the `mcpServers` JSON shape.
+4. Revoke a token at any time in the same card. Revocation is immediate.
+
+The server also accepts a short-lived Supabase session token, but the long-lived connection token is the intended path for desktop AI clients.
+
+Tools:
+
+| Tool | Type | Notes |
+| --- | --- | --- |
+| `estimate_meal` | read | Draft only: recognized foods, unknowns, rough macros. |
+| `log_meal` | write | Requires `confirm: true`; recomputes macros server-side from its own food data. Unknown foods force a clarifying question unless `confirm_unknown: true`. |
+| `get_meals` | read | One date or a range. |
+| `get_nutrition_summary` | read | Totals, goals, and remaining. |
+| `search_foods` | read | Built-in estimates plus the user's custom foods. |
+| `get_weight_history` | read | Recent entries. |
+| `log_weight` | write | Requires `confirm: true`; rejects values outside 20–400 kg and asks before jumps over 5 kg. |
+| `get_kitchen` | read | Pantry, plan, shopping list, recipes. |
+| `get_user_preferences` | read | Goals, theme, preferences, fasting mode. |
+
+Safety rules are enforced in the server instructions and in the write tools themselves: the AI must not invent foods, portions, nutrition numbers, or dates; it must ask a short question when a request is ambiguous; and it must show a draft and get confirmation before writing. It never sends macros to `log_meal` — the server estimates them.
+
+Each token row lives in `public.mcp_tokens` with RLS scoped to the owner. Long-lived tokens are hashed, can be revoked, and record `last_used_at`. Requests are scoped to the token's user, and a token for one account cannot read another account's data.
 
 ### Cloud verification checklist
 
@@ -87,10 +127,11 @@ Do not clear browser storage before exporting.
 
 ## What is not built yet
 
-- Real MCP proxy (settings are stored, but `MCP.ask` is a stub).
+- Using an external third-party MCP server from inside the app (Settings keeps those advanced client settings, but `MCP.ask` is still a stub). The app acting as an MCP server is built.
 - Displaying remotely stored meal photos after reload (the private path is saved; signed-URL rendering is deferred).
 - Real-time sync. Replaced and deleted uploads are removed best-effort, but there is no background job that sweeps abandoned photos.
-- A server-side rate limit beyond the daily per-user quota.
+- A server-side rate limit on MCP tool calls beyond the token scoping and daily AI quota.
+- The Anthropic-backed helpers require `ANTHROPIC_API_KEY`; without it they return a "not configured" message.
 
 ## Project layout
 
@@ -103,11 +144,12 @@ src/parser.js              regex food parser + portion multiplier
 src/render.js              all rendering and innerHTML templates
 src/actions.js             user actions
 src/events.js              delegated click/change/input/keydown wiring
-src/ai.js                  Edge Function calls and MCP stub
+src/ai.js                  Edge Function calls, photo upload, external MCP stub
+src/mcp.js                 MCP connection tokens and client config
 src/supabase.js            optional client
 src/sync.js                persisted queue, conflict handling, remote load
 src/styles.css             legacy styles
-supabase/migrations/       schema, RLS, triggers, storage policies, quota RPC
-supabase/functions/        claude-helper and claude-vision
+supabase/migrations/       schema, RLS, triggers, storage policies, quota RPC, MCP tokens
+supabase/functions/        claude-helper, claude-vision, and the MCP server
 legacy/                    untouched single-file backup + export copy
 ```

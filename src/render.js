@@ -5,6 +5,7 @@ import { FONTS, ACC, PAPERS, NK, NV, COMMON, TRY, QUICK, SPICE, REC, PERM, SLOTS
 import { $, esc, lbl, iso, fmt, mt, today, ago } from './utils.js';
 import { parse } from './parser.js';
 import { hasSupabase } from './supabase.js';
+import { mcpEndpoint } from './mcp.js';
 
 /* ---- primary render ---- */
 export function render() {
@@ -274,8 +275,35 @@ function inp(l, k, t, x = '') {
 
 export function mcpUI() {
   const M = store.S.mcp, a = M.allow || {}, set = document.activeElement;
-  if ($('mcpBox').contains(set) && set.matches('input[type=text],input[type=url],input[type=password]')) return;
-  $('mcpBox').innerHTML = `<div class="cardhead"><h2>MCP assistant</h2><span class="tag">${M.enabled ? 'Saved, waiting for backend' : 'Off'}</span></div>
+  const box = $('mcpBox');
+  if (!box) return;
+  if (box.contains(set) && set.matches('input[type=text],input[type=url],input[type=password]')) return;
+
+  const url = mcpEndpoint();
+  const signedIn = !!store.auth.user;
+  const when = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+
+  let server;
+  if (!hasSupabase) {
+    server = '<p class="muted" style="font-size:12px">Add Supabase environment variables to enable AI connections.</p>';
+  } else if (!signedIn) {
+    server = '<p class="muted" style="font-size:12px">Sign in above to generate a connection token for an AI client.</p>';
+  } else {
+    const rows = UI.mcpTokens === null
+      ? '<div class="muted" style="font-size:11px">Loading connection tokens…</div>'
+      : UI.mcpTokens.length
+        ? UI.mcpTokens.map(t => `<div class="planrow"><span>${esc(t.name)} · <code>${esc(t.prefix)}</code><br><small class="muted">${t.revoked_at ? 'Revoked' : t.last_used_at ? 'Last used ' + when(t.last_used_at) : 'Never used'} · added ${when(t.created_at)}</small></span>${t.revoked_at ? '' : `<button class="link" data-click="revokeMcpToken" data-arg="${esc(t.id)}">Revoke</button>`}</div>`).join('')
+        : '<div class="muted" style="font-size:11px">No connection tokens yet.</div>';
+    server = `<p class="muted" style="font-size:12px;margin-top:0">Point an MCP client at this URL. It can read your data and, after you confirm a draft, log meals and weights.</p>
+<div class="fld"><label>MCP server URL</label><div class="addrow"><input id="mcpServerUrl" type="text" value="${esc(url)}" readonly><button class="btn ghost" data-click="copyText" data-arg="${esc(url)}">Copy</button></div></div>
+<div class="fld"><label>Connection name</label><div class="addrow"><input id="mcpTokenName" type="text" placeholder="e.g. Claude Desktop"><button class="btn" data-click="createMcpToken">Generate token</button></div></div>
+${UI.mcpNewToken ? `<div class="fld"><label>New token — copy it now, it will not be shown again</label><div class="addrow"><input id="mcpNewTok" type="text" value="${esc(UI.mcpNewToken)}" readonly><button class="btn ghost" data-click="copyMcpConfig">Copy config</button></div></div>` : ''}
+<div class="eyebrow" style="margin:16px 0 8px">CONNECTED AI CLIENTS <button class="link" data-click="refreshMcpTokens">refresh</button></div>${rows}`;
+  }
+
+  box.innerHTML = `<div class="cardhead"><h2>AI connections</h2><span class="tag">${signedIn ? 'MCP server' : 'Off'}</span></div>
+${server}
+<div class="eyebrow" style="margin:18px 0 8px">EXTERNAL MCP SERVER (ADVANCED)</div>
 <div class="fld"><label>Connection name</label><input type="text" id="mcpName" value="${esc(M.name)}"></div><div class="fld"><label>Server URL</label><input type="url" id="mcpUrl" value="${esc(M.url)}" placeholder="https://your-server/mcp"></div><div class="fld"><label>Access token (not stored after reload)</label><input type="password" id="mcpTok" value="${esc(M.token || '')}"></div>
 <p><b>What it can view and change</b></p><div class="pills">${Object.entries(PERM).map(([k, n]) => `<label class="pill"><input type="checkbox" data-perm="${k}" ${a[k] === false ? '' : 'checked'}> ${n}</label>`).join('')}</div>
 <p><label><input type="checkbox" id="mcpAsk" ${M.ask === false ? '' : 'checked'}> Ask me before it changes anything</label></p><p><label><input type="checkbox" id="mcpOn" ${M.enabled ? 'checked' : ''}> Turn on MCP assistant</label></p>
