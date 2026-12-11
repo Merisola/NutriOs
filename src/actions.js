@@ -14,7 +14,7 @@ import {
   personalMcpUrl,
   mcpConfig
 } from './mcp.js';
-import { sendMagicLinkNow, signOutNow, syncNow as syncNowRemote, clearQueue, clearRemoteData } from './sync.js';
+import { sendMagicLinkNow, signInNow, setPasswordNow, showAuthGate, hideAuthGate, setAuthMessage, signOutNow, syncNow as syncNowRemote, refreshFromRemote, clearQueue, clearRemoteData } from './sync.js';
 
 /* The add/edit modal updates its estimate through data-input="updateEstimate". */
 export function updateEstimate() { mEst(); }
@@ -496,13 +496,24 @@ export function importData(input) {
 /* ---- MCP Server ---- */
 export async function ensureMcpKeyOnSettings() {
   if (!hasSupabase || !store.auth.user) { UI.mcpKey = ''; UI.mcpToolsCache = null; mcpUI(); return; }
-  if (UI.mcpKey) { mcpUI(); return; }
+  if (UI.mcpKey) {
+    mcpUI();
+    /* Refresh last_used_at without a spinner; ignore failures silently. */
+    ensureMcpKeyRemote().then(r => {
+      if (r.error) return;
+      if (r.key) UI.mcpKey = r.key;
+      UI.mcpLastUsed = r.lastUsed || null;
+      mcpUI();
+    }).catch(() => {});
+    return;
+  }
   UI.mcpKeyBusy = true;
   mcpUI();
   const r = await ensureMcpKeyRemote();
   UI.mcpKeyBusy = false;
   if (r.error) { toast(r.error); UI.mcpKey = ''; mcpUI(); return; }
   UI.mcpKey = r.key;
+  UI.mcpLastUsed = r.lastUsed || null;
   mcpUI();
 }
 
@@ -515,6 +526,7 @@ export async function regenerateMcpKey() {
   UI.mcpKeyBusy = false;
   if (r.error) { toast(r.error); return; }
   UI.mcpKey = r.key;
+  UI.mcpLastUsed = null;
   toast('Key regenerated. Old URL is invalid. Copy the new one.');
   mcpUI();
 }
@@ -552,22 +564,94 @@ export async function copyText(text) {
 }
 
 /* ---- auth / sync ---- */
+export function openAuthGate() {
+  if (store.auth.user) { toast('You are already signed in.'); return; }
+  showAuthGate('');
+  const email = $('authEmail');
+  if (email) email.focus();
+}
+
+export async function signIn() {
+  if (!hasSupabase) { toast('Add Supabase environment variables first.'); return; }
+  if (UI.authBusy) return;
+  const email = $('authEmail')?.value.trim() || '';
+  const password = $('authPassword')?.value || '';
+  if (!email || !password) { setAuthMessage('Enter your email and password.', 'error'); return; }
+
+  UI.authBusy = true;
+  const btn = $('authSignInBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
+  setAuthMessage('Signing in…');
+  const r = await signInNow(email, password);
+  UI.authBusy = false;
+  if (btn) { btn.disabled = false; btn.textContent = 'Sign in'; }
+
+  if (!r.ok) { setAuthMessage(r.error || 'Could not sign in.', 'error'); return; }
+  setAuthMessage('');
+  hideAuthGate();
+}
+
 export async function sendMagicLink() {
   if (!hasSupabase) { toast('Add Supabase environment variables first.'); return; }
-  const email = $('authEmail')?.value.trim();
-  if (!email) { toast('Enter your email address.'); return; }
-  store.syncStatus = 'Sending…';
-  render();
+  const email = $('authEmail')?.value.trim() || '';
+  if (!email) { setAuthMessage('Enter your email address first.', 'error'); return; }
+  setAuthMessage('Sending the link…');
   const r = await sendMagicLinkNow(email);
-  store.syncStatus = r.ok ? 'Check your email for the magic link.' : (r.error || 'Could not send the link.');
+  if (r.ok) {
+    setAuthMessage('Check your email for a one-time sign-in link. Then set a password in Preferences.', 'ok');
+    toast('Magic link sent. Check your email.');
+  } else {
+    setAuthMessage(r.error || 'Could not send the link.', 'error');
+  }
+}
+
+export async function savePassword() {
+  if (!hasSupabase || !store.auth.user) { toast('Sign in first.'); return; }
+  if (UI.passwordBusy) return;
+  const pw = $('newPassword')?.value || '';
+  const confirm = $('confirmPassword')?.value || '';
+  if (pw.length < 6) { toast('Use at least 6 characters for the password.'); return; }
+  if (pw !== confirm) { toast('The passwords do not match.'); return; }
+
+  UI.passwordBusy = true;
+  const btn = document.querySelector('[data-click=savePassword]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  const r = await setPasswordNow(pw);
+  UI.passwordBusy = false;
+  if (!r.ok) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save password'; }
+    toast(r.error || 'Could not save the password.');
+    return;
+  }
+  if (document.activeElement && ['newPassword', 'confirmPassword'].includes(document.activeElement.id)) document.activeElement.blur();
+  toast('Password saved. You can now sign in without email.');
   render();
 }
+
+export async function refreshFromCloud() {
+  if (!hasSupabase) { toast('Supabase is not configured.'); return; }
+  if (!store.auth.user) { showAuthGate(''); return; }
+  store.syncStatus = 'Refreshing from cloud…';
+  render();
+  const r = await refreshFromRemote({ quiet: false, flush: true });
+  if (r.ok) {
+    store.syncStatus = 'All changes synced.';
+    toast(r.added ? (r.added === 1 ? 'New meal pulled from the cloud.' : `${r.added} new meals pulled from the cloud.`) : 'Already up to date.');
+  } else {
+    store.syncStatus = r.error || 'Refresh failed.';
+    toast(r.error || 'Refresh failed.');
+  }
+  render();
+}
+
 export async function signOut() {
   await signOutNow();
   UI.mcpKey = '';
   UI.mcpToolsCache = null;
+  UI.mcpLastUsed = null;
   render();
 }
+
 export async function syncNow() {
   store.syncStatus = 'Syncing…';
   render();

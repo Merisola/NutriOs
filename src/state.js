@@ -1,14 +1,31 @@
 import { BASE, DB, D, OPT, TIMES, PLANT, LOWV, SRC, VEG, ANIMAL, FONTS } from './data.js';
-import { today, iso, toast, uuid } from './utils.js';
+import { iso, todayISO, toast, uuid } from './utils.js';
 
 export const KEY = 'nutrios.v2';
 export const QUEUE_KEY = 'nutrios.queue';
+
+const isIsoDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+const normalizeDate = v => {
+  if (isIsoDate(v)) return String(v);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? todayISO() : iso(d);
+};
+/* History is immutable: drop unreadable dates instead of pretending they are today. */
+const normalizeLogDate = v => {
+  if (isIsoDate(v)) return String(v);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : iso(d);
+};
+const browserTimezone = () => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; }
+};
 
 export const store = {
   S: null,
   ALL: [],
   auth: { session: null, user: null },
-  syncStatus: ''
+  syncStatus: '',
+  lastSync: 0
 };
 
 export const UI = {
@@ -25,13 +42,16 @@ export const UI = {
   chefRecipe: null,
   mcpKey: '',
   mcpKeyBusy: false,
-  mcpToolsCache: null
+  mcpToolsCache: null,
+  mcpLastUsed: null,
+  authBusy: false,
+  passwordBusy: false
 };
 
 const sid = () => uuid();
 
 export const seed = () => ({
-  date: today(),
+  date: todayISO(),
   goals: { p: 100, c: 210, f: 70 },
   weights: [],
   goalW: null,
@@ -39,6 +59,7 @@ export const seed = () => ({
   best: 0,
   lastLog: null,
   theme: { accent: '#315c43', paper: '#f6f7f2', font: 'sans' },
+  timezone: browserTimezone(),
   mcp: { name: '', url: '', token: '', scopes: { meals: true, weight: true, kitchen: false }, enabled: false },
   hist: [],
   water: 0,
@@ -74,13 +95,14 @@ export function save() {
 }
 
 function rollover(S) {
-  if (S.date === today()) return;
+  const now = todayISO();
+  if (S.date === now) return;
   const pc = Math.round(S.meals.reduce((a, m) => a + m.p, 0) / S.goals.p * 100);
   S.hist = [...(S.hist || []), pc].slice(-6);
-  S.log = [...(S.log || []), ...S.meals.map(m => ({ d: iso(new Date(S.date)), slot: m.slot, items: m.items }))].slice(-400);
+  S.log = [...(S.log || []), ...S.meals.map(m => ({ d: m.date || S.date, slot: m.slot, items: m.items }))].slice(-400);
   S.meals = [];
   S.water = 0;
-  S.date = today();
+  S.date = now;
 }
 
 export function loadLocal() {
@@ -90,12 +112,17 @@ export function loadLocal() {
   S.goals = { ...base.goals, ...((loaded && loaded.goals) || {}) };
   S.theme = { ...base.theme, ...((loaded && loaded.theme) || {}) };
   S.mcp = { ...base.mcp, ...((loaded && loaded.mcp) || {}) };
+  S.date = normalizeDate(S.date);
+  S.timezone = S.timezone || browserTimezone();
   S.meals = Array.isArray(S.meals) ? S.meals : [];
   S.weights = Array.isArray(S.weights) ? S.weights : [];
   S.pantry = Array.isArray(S.pantry) ? S.pantry : [];
   S.plan = Array.isArray(S.plan) && S.plan.length ? S.plan : base.plan;
   S.shop = (Array.isArray(S.shop) ? S.shop : base.shop).map(x => ({ ...x, id: x.id || sid() }));
-  S.meals = S.meals.map(m => ({ ...m, date: m.date || iso(new Date()) }));
+  S.meals = S.meals.map(m => ({ ...m, date: normalizeDate(m.date || S.date) }));
+  S.log = (Array.isArray(S.log) ? S.log : [])
+    .map(x => ({ ...x, d: normalizeLogDate(x.d || S.date) }))
+    .filter(x => x.d);
   if (loaded) rollover(S);
   store.S = S;
   return S;

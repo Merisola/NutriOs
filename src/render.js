@@ -11,6 +11,8 @@ import { mcpEndpoint } from './mcp.js';
 export function render() {
   const S = store.S, t = tot(), g = S.goals;
   const pp = t.p / g.p, rp = Math.min(pp, 1) * 100;
+  const todayEl = $('today');
+  if (todayEl) todayEl.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).replace(', ', ' · ').toUpperCase();
   const list = [...S.meals].sort((a, b) => a.min - b.min);
   $('proteinPct').textContent = Math.round(pp * 100) + '%';
   $('ring').style.background = `conic-gradient(var(--lime) 0 ${rp}%,#ffffff25 ${rp}% 100%)`;
@@ -290,13 +292,16 @@ export function mcpUI() {
       '<p class="muted" style="font-size:12px">Add Supabase environment variables to enable the MCP server.</p>';
   } else if (!signedIn) {
     content = '<div class="cardhead"><h2>MCP Server</h2><span class="tag">Sign in required</span></div>' +
-      '<p class="muted" style="font-size:12px">Sign in above to generate your personal MCP URL and test the connection.</p>';
+      '<p class="muted" style="font-size:12px">Sign in to generate your personal MCP URL and test the connection.</p>' +
+      '<button class="btn" data-click="openAuthGate">Open sign in</button>';
   } else {
     const status = UI.mcpKeyBusy ? 'Preparing…' : (UI.mcpKey ? 'Ready' : 'Off');
     const statusTag = UI.mcpKeyBusy ? 'tag' : (UI.mcpKey ? 'tag ok' : 'tag warn');
     const testResult = UI.mcpToolsCache !== null && !UI.mcpKeyBusy
       ? '<div class="muted" style="font-size:11px;margin-top:6px">' + (UI.mcpToolsCache.length > 0 ? '✅ Connected — ' + toolCount + ' tools available' : '❌ Test failed') + '</div>'
       : '';
+    const lastUsed = UI.mcpLastUsed ? 'Last used ' + esc(new Date(UI.mcpLastUsed).toLocaleString()) : 'Not used yet';
+    const owner = store.auth.user?.email ? 'Signed in as ' + esc(store.auth.user.email) : '';
 
     const keyHidden = UI.mcpKey ? '' : ' style="display:none"';
     const btnDisabled = (UI.mcpKeyBusy || !UI.mcpKey) ? ' disabled' : '';
@@ -317,11 +322,13 @@ export function mcpUI() {
     }
 
     content = '<div class="cardhead"><h2>MCP Server</h2><span class="' + statusTag + '">' + status + '</span></div>' +
+      (owner ? '<div class="muted" style="font-size:11px">' + owner + ' · ' + lastUsed + '</div>' : '') +
       '<div class="fld"><label>Your personal MCP URL</label><div class="addrow"><input id="mcpPersonalUrl" type="text" value="' + esc(personalUrl) + '" readonly' + keyHidden + '><button class="btn ghost" data-click="copyMcpUrl"' + keyHidden + '>Copy</button></div></div>' +
       (!UI.mcpKey && !UI.mcpKeyBusy ? '<p class="muted" style="font-size:12px;margin-top:0">Your key will be generated automatically.</p>' : '') +
       (UI.mcpKeyBusy ? '<div class="muted" style="font-size:11px;margin-top:6px">Generating key…</div>' : '') +
       testResult +
       '<div class="addrow" style="margin-top:8px"><button class="btn secondary" data-click="regenerateMcpKey"' + btnDisabled + '>Regenerate key</button><button class="btn" data-click="testMcpConnection"' + btnDisabled + '>Test connection</button></div>' +
+      '<div class="addrow" style="margin-top:8px"><button class="btn ghost" data-click="refreshFromCloud">Refresh meals from cloud</button></div>' +
       '<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Claude Desktop setup</summary>' +
       '<div class="muted" style="font-size:12px;margin-top:8px;line-height:1.5">' +
       '<b>Do not edit <code>claude_desktop_config.json</code></b> — that file is for local stdio servers only.<br>' +
@@ -372,14 +379,20 @@ export function mcpUI() {
 function renderAccount() {
   const box = $('accountBox');
   if (!box) return;
+  /* A polling refresh must not wipe what the user is typing. */
+  const active = document.activeElement;
+  if (box.contains(active) && active.matches('input')) return;
+  if (UI.passwordBusy) return;
   if (!hasSupabase) {
     box.innerHTML = `<div class="eyebrow">CLOUD SYNC</div><h2 style="margin:5px 0 10px">Local mode</h2><p class="muted" style="font-size:12px">This copy stores data in this browser only. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code>, then run the SQL in <code>supabase/migrations</code> to enable accounts and sync.</p><div id="syncStatus" class="muted" style="font-size:11px"></div>`;
     return;
   }
   const user = store.auth.user;
   if (!user) {
-    box.innerHTML = `<div class="eyebrow">CLOUD SYNC</div><h2 style="margin:5px 0 10px">Sign in</h2><p class="muted" style="font-size:12px">Email a magic link to sync your meals and weights across devices. Supabase's built-in sender is rate-limited; configure custom SMTP before sharing this app.</p><div class="addrow"><input id="authEmail" type="email" placeholder="you@example.com" data-keydown="sendMagicLink" data-keys="Enter"><button class="btn" data-click="sendMagicLink">Send link</button></div><div id="syncStatus" class="muted" style="font-size:11px;margin-top:10px">${esc(store.syncStatus || '')}</div>`;
+    box.innerHTML = `<div class="eyebrow">CLOUD SYNC</div><h2 style="margin:5px 0 10px">Signed out</h2><p class="muted" style="font-size:12px">The sign-in page opens automatically when the app is locked. Use your email and password, or a one-time email link.</p><button class="btn" data-click="openAuthGate">Open sign in</button><div id="syncStatus" class="muted" style="font-size:11px;margin-top:10px">${esc(store.syncStatus || '')}</div>`;
     return;
   }
-  box.innerHTML = `<div class="eyebrow">CLOUD SYNC</div><h2 style="margin:5px 0 10px">Signed in</h2><p class="muted" style="font-size:12px">${esc(user.email || '')}</p><div id="syncStatus" class="muted" style="font-size:11px;margin-bottom:10px">${esc(store.syncStatus || 'Synced locally')}</div><button class="btn secondary" data-click="syncNow">Sync now</button> <button class="btn ghost" data-click="signOut">Sign out</button>`;
+  const last = store.lastSync ? new Date(store.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not yet this session';
+  box.innerHTML = `<div class="eyebrow">CLOUD SYNC</div><h2 style="margin:5px 0 10px">Signed in</h2><p class="muted" style="font-size:12px;margin:0">${esc(user.email || '')}</p><div id="syncStatus" class="muted" style="font-size:11px;margin:6px 0 2px">${esc(store.syncStatus || 'Synced locally')}</div><div class="muted" style="font-size:11px;margin-bottom:10px">Last refresh: ${esc(last)}</div><div class="addrow" style="margin-top:0"><button class="btn secondary" data-click="syncNow">Sync now</button><button class="btn" data-click="refreshFromCloud">Refresh from cloud</button><button class="btn ghost" data-click="signOut">Sign out</button></div>` +
+    `<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><h3 style="margin:0 0 4px;font-size:13px">Set or change password</h3><p class="muted" style="font-size:11px;margin:0 0 10px">Once a password is set, signing in needs no email. Use at least 6 characters.</p><div class="fld"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="New password" data-keydown="savePassword" data-keys="Enter"></div><div class="fld"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat password" data-keydown="savePassword" data-keys="Enter"></div><button class="btn" data-click="savePassword"${UI.passwordBusy ? ' disabled' : ''}>${UI.passwordBusy ? 'Saving…' : 'Save password'}</button></div>`;
 }

@@ -4,10 +4,20 @@ import { render, setTitle } from './render.js';
 import { navigate } from './actions.js';
 import { initEvents } from './events.js';
 import { initSync } from './sync.js';
+import { hasSupabase } from './supabase.js';
 import { GROUPS, titles } from './data.js';
 import { $, iso, mt } from './utils.js';
 
 loadLocal();
+
+/* Forced login: keep the shell hidden while the stored session is checked.
+   The smoke build skips the gate because it never signs in. */
+const AUTH_GATE = hasSupabase && import.meta.env.MODE !== 'smoke';
+if (AUTH_GATE) {
+  document.body.classList.add('auth-locked');
+  const gate = $('authGate');
+  if (gate) gate.hidden = false;
+}
 
 GROUPS.forEach(g => g.forEach(([id]) => {
   $(id).insertAdjacentHTML('afterbegin', '<div class="subtabs">' + g.map(([p, n]) => `<button class="pill${p === id ? ' selected' : ''}" data-click="navigate" data-arg="${p}">${n}</button>`).join('') + '</div>');

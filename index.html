@@ -122,8 +122,25 @@
 <div class="planrow"><span>Foods to avoid (comma separated)</span><input class="field" style="width:170px;text-align:left" id="avoid" placeholder="e.g. peanut, shellfish" data-change="setAvoid" data-value="value"></div>
 <div class="planrow"><span>Meal reminders</span><label class="muted"><input type="checkbox" id="remind" data-change="setRemind" data-value="checked"> saved (not connected in this demo)</label></div>
 <div class="planrow"><span>Data source</span><button class="btn ghost" id="resetBtn" data-click="resetDemo">Reset all data</button></div><p class="muted" style="font-size:12px;margin-top:15px">In a real build, targets should be personalized using your goals, activity, preferences and relevant clinical context. Nutrition estimates from photos are approximate and should always be editable.</p></div>
-<div class="card" id="backupCard"><div class="eyebrow">BACKUP &amp; MOVE</div><h2 style="margin:5px 0 15px">Export or import your data</h2><p class="muted" style="font-size:12px;margin-top:0">Download a JSON copy before moving between browsers. Export leaves out the MCP key; import never stores one.</p><div class="addrow"><button class="btn" data-click="exportData">⬇ Export backup</button><label class="btn secondary" for="importFile">⬆ Import backup</label><input id="importFile" type="file" accept="application/json,.json" hidden data-change="importData" data-value="self"></div><div id="syncStatus" class="muted" style="font-size:11px;margin-top:10px"></div></div></div></section>
+<div class="card" id="backupCard"><div class="eyebrow">BACKUP &amp; MOVE</div><h2 style="margin:5px 0 15px">Export or import your data</h2><p class="muted" style="font-size:12px;margin-top:0">Download a JSON copy before moving between browsers. Export leaves out the MCP key; import never stores one.</p><div class="addrow"><button class="btn" data-click="exportData">⬇ Export backup</button><label class="btn secondary" for="importFile">⬆ Import backup</label><input id="importFile" type="file" accept="application/json,.json" hidden data-change="importData" data-value="self"></div><div id="backupStatus" class="muted" style="font-size:11px;margin-top:10px"></div></div></div></section>
 </main>
+</div>
+<div class="authgate" id="authGate" role="dialog" aria-modal="true" aria-label="Sign in to NutriOS" aria-busy="true" hidden>
+  <div class="authcard">
+    <div class="brand" style="padding:0"><div class="logo">✳</div><span>nutri<span style="color:#6d956f">OS</span></span></div>
+    <div class="auth-checking muted">Checking your session…</div>
+    <div class="auth-form">
+      <div class="eyebrow" style="margin-top:22px">CLOUD SYNC</div>
+      <h1>Welcome back.</h1>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Sign in to sync your meals, weights, and MCP data across devices.</p>
+      <div class="fld"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" data-keydown="signIn" data-keys="Enter"></div>
+      <div class="fld"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Your password" data-keydown="signIn" data-keys="Enter"></div>
+      <div id="authMessage" class="auth-message" role="status"></div>
+      <button class="btn auth-submit" id="authSignInBtn" data-click="signIn">Sign in</button>
+      <div class="auth-links"><button class="link" data-click="sendMagicLink">Email me a one-time sign-in link</button></div>
+      <p class="muted auth-note">First time here? Use the email link once, then set a password in Preferences. Accounts are created only by the owner.</p>
+    </div>
+  </div>
 </div>
 <div class="scrim" id="scrim" data-click="closeAll"></div><div class="drawer" id="drawer" aria-label="Meal details"></div>
 <div class="modal" id="modal"><div class="modalbox" id="modalBox"></div></div>

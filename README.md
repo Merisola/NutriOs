@@ -40,7 +40,7 @@ Without Supabase values, the production build intentionally tree-shakes the clou
 1. Create a Supabase project.
 2. Run `supabase/migrations/20261210090000_init.sql` in the SQL editor (or `supabase db push`).
 3. Set the environment variables above.
-4. Enable the Email provider in Supabase Auth. Under **Authentication → URL Configuration**, set the Site URL and add your deployed URL (and `http://localhost:5173` for development) to the redirect allow list. Magic links work immediately with Supabase's built-in sender, but it is heavily rate-limited — configure your own SMTP (Resend, SendGrid, Postmark, etc.) before other people use the app.
+4. Enable the Email provider in Supabase Auth. Under **Authentication → URL Configuration**, set the Site URL and add your deployed URL (and `http://localhost:5173` for development) to the redirect allow list. Sign-in is email + password. The first time, use **Email me a one-time sign-in link** (or create the user in the dashboard), then set a password under **Preferences → Cloud Sync**. New accounts created through the public sign-up form still need email confirmation while `mailer_autoconfirm` is off; for a private deployment, create/confirm the account in the Supabase dashboard instead. The built-in sender is heavily rate-limited, so configure your own SMTP (Resend, SendGrid, Postmark, etc.) before relying on the email fallback.
 5. Deploy the Edge Functions:
 
 ```bash
@@ -73,6 +73,10 @@ https://<project-ref>.supabase.co/functions/v1/mcp
 
 The server also accepts the same secret as `Authorization: Bearer <key>`, a legacy hashed `nt_mcp_…` token in `mcp_tokens`, or a short-lived Supabase session JWT. Auth failures return **403** without a `WWW-Authenticate` header so clients do not start OAuth discovery.
 
+Default dates, meal slots, and minutes come from the timezone stored in `profiles.prefs.timezone`, which the app fills from the browser. Explicit `date` and `time` arguments still win. This matters around midnight: without it, meals logged late in EAT could land on the previous UTC day.
+
+While the app is open and signed in, it refreshes today's meals and weights on focus and every 15 seconds (paused when the tab is hidden). **Preferences → Refresh from cloud** and the MCP card's **Refresh meals from cloud** do it manually. A refresh only merges when the local write queue is empty; meals are matched by `id` and weights by date, remote soft-deletes remove local rows, and remote edits win over an already-synced local copy. Meals that merely look similar (same text/slot/time) stay separate. Absence from a response never deletes a local row.
+
 Tools:
 
 | Tool | Type | Notes |
@@ -95,14 +99,16 @@ Your raw key lives in `public.mcp_keys` (one row per user, RLS owner-only, `last
 
 Run this once real credentials exist:
 
-1. Sign in with a magic link and confirm the email redirects back to the app.
-2. Log a meal, a weight, a pantry item, and a custom food; reload and confirm they come back from Supabase.
-3. Open the app in a second browser profile, sign in, and confirm the same data loads.
-4. Go offline, change data, reload, then go online. Check that `nutrios.queue` drains and the changes reach the server.
-5. Edit the same meal from two profiles with the older timestamp last; confirm the stale write is rejected and merged rather than silently overwriting.
-6. Delete a meal on one profile, let the other sync, and confirm it stays deleted instead of reappearing.
-7. Confirm a signed-out user gets no AI response, and that `ai_usage` cannot be read or written with the anon key.
-8. Exceed the daily helper limit and confirm the function returns `429`.
+1. Sign in with a password. Use the one-time email link once if the account has no password, set one in **Preferences → Cloud Sync**, sign out, and sign back in without email.
+2. With the app open, call MCP `log_meal`; the meal should appear within about 15 seconds, and immediately with **Refresh from cloud**. Reload and confirm it is still there.
+3. Log a meal near local midnight (EAT) and confirm the date, slot, and time are local rather than UTC.
+4. Log a meal, a weight, a pantry item, and a custom food; reload and confirm they come back from Supabase.
+5. Open the app in a second browser profile, sign in, and confirm the same data loads.
+6. Go offline, change data, reload, then go online. Check that `nutrios.queue` drains and the changes reach the server.
+7. Edit the same meal from two profiles with the older timestamp last; confirm the stale write is rejected and merged rather than silently overwriting.
+8. Delete a meal on one profile, let the other sync, and confirm it stays deleted instead of reappearing.
+9. Confirm a signed-out user gets no AI response, and that `ai_usage` cannot be read or written with the anon key.
+10. Exceed the daily helper limit and confirm the function returns `429`.
 
 ### Security model
 
@@ -129,7 +135,7 @@ Do not clear browser storage before exporting.
 
 - Using an external third-party MCP server from inside the app (`MCP.ask` is still a stub; the old advanced client card was removed from Settings). The app acting as an MCP server is built.
 - Displaying remotely stored meal photos after reload (the private path is saved; signed-URL rendering is deferred).
-- Real-time sync. Replaced and deleted uploads are removed best-effort, but there is no background job that sweeps abandoned photos.
+- Real-time push. The app polls every 15 seconds while visible and refreshes on focus; there is no database realtime subscription yet.
 - A server-side rate limit on MCP tool calls beyond the token scoping and daily AI quota.
 - The Anthropic-backed helpers require `ANTHROPIC_API_KEY`; without it they return a "not configured" message.
 
@@ -145,10 +151,10 @@ src/render.js              all rendering and innerHTML templates
 src/actions.js             user actions
 src/events.js              delegated click/change/input/keydown wiring
 src/ai.js                  Edge Function calls, photo upload, external MCP stub
-src/mcp.js                 personal MCP key, URL, test call, client config
+src/mcp.js                 personal MCP key, URL, last-used, test call, client config
 src/supabase.js            optional client
-src/sync.js                persisted queue, conflict handling, remote load
-src/styles.css             legacy styles
+src/sync.js                persisted queue, conflict handling, remote load, auth gate, polling
+src/styles.css             legacy styles plus the sign-in gate
 supabase/migrations/       schema, RLS, triggers, storage policies, quota RPC, MCP keys
 supabase/functions/        claude-helper, claude-vision, and the MCP server
 legacy/                    untouched single-file backup + export copy

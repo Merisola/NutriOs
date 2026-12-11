@@ -166,6 +166,7 @@ export const D = {
   radius: 19,
   start: 'overview',
   waterGoal: 2,
+  timezone: '',
   mine: [],
   skip: [],
   pick: null,

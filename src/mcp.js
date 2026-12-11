@@ -18,20 +18,20 @@ export async function ensureMcpKey() {
   if (!session?.user) return { error: 'Sign in first.' };
   try {
     const { data: existing } = await supabase.from('mcp_keys')
-      .select('secret').eq('user_id', session.user.id).maybeSingle();
-    if (existing?.secret) return { key: existing.secret };
+      .select('secret,last_used_at').eq('user_id', session.user.id).maybeSingle();
+    if (existing?.secret) return { key: existing.secret, lastUsed: existing.last_used_at || null };
     const key = newKey();
     const { error } = await supabase.from('mcp_keys')
       .insert({ user_id: session.user.id, secret: key });
     if (error) {
       if (error.code === '23505') {
         const { data: retry } = await supabase.from('mcp_keys')
-          .select('secret').eq('user_id', session.user.id).maybeSingle();
-        if (retry?.secret) return { key: retry.secret };
+          .select('secret,last_used_at').eq('user_id', session.user.id).maybeSingle();
+        if (retry?.secret) return { key: retry.secret, lastUsed: retry.last_used_at || null };
       }
       return { error: error.message };
     }
-    return { key };
+    return { key, lastUsed: null };
   } catch (e) {
     return { error: e?.message || 'Could not create MCP key.' };
   }
@@ -44,9 +44,9 @@ export async function regenerateMcpKey() {
   try {
     const key = newKey();
     const { error } = await supabase.from('mcp_keys')
-      .upsert({ user_id: session.user.id, secret: key }, { onConflict: 'user_id' });
+      .upsert({ user_id: session.user.id, secret: key, last_used_at: null }, { onConflict: 'user_id' });
     if (error) return { error: error.message };
-    return { key };
+    return { key, lastUsed: null };
   } catch (e) {
     return { error: e?.message || 'Could not regenerate MCP key.' };
   }

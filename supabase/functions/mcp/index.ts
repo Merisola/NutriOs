@@ -8,7 +8,7 @@ const SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 type FoodTuple = [RegExp, string, string, number, number, number, number];
 type Food = { re: RegExp; name: string; icon: string; p: number; c: number; f: number; q: number };
 type CustomFood = { name: string; p: number; c: number; f: number };
-type Auth = { userId: string; db: any; viaToken: boolean };
+type Auth = { userId: string; db: any; viaToken: boolean; timezone?: string };
 
 /* Mirrors src/data.js so MCP estimates match the app. */
 const BASE: FoodTuple[] = [
@@ -68,7 +68,8 @@ Rules you must follow:
 - Before adding or editing anything, show a draft and ask the user to confirm. Call estimate_meal first for meals. Only pass confirm:true after the user explicitly agrees.
 - Never send protein, carbs, or fat values to log_meal. The server computes them from its own food data.
 - If a tool returns needs_clarification or needs_confirmation, relay that question. Do not work around it.
-- Dates default to the server's UTC date. If the user's local date matters, ask or pass it explicitly.
+- Dates default to the user's local date from their NutriOS profile timezone. Explicit date arguments win.
+- Times are the user's local time. Use the tools' slot suggestions rather than assuming a timezone.
 - Be encouraging and non-judgmental. Never give medical advice.`;
 
 const TOOLS = [
@@ -81,7 +82,7 @@ const TOOLS = [
       properties: {
         text: { type: 'string', description: 'What the user says they ate, e.g. "two eggs, kita and a banana"' },
         portion: { type: 'number', description: 'Portion multiplier from 0.5 to 3 (default 1)' },
-        date: { type: 'string', description: 'YYYY-MM-DD; defaults to today (UTC)' },
+        date: { type: 'string', description: 'YYYY-MM-DD; defaults to the user local date' },
         time: { type: 'string', description: 'Local time HH:MM, used to suggest a meal slot' }
       },
       required: ['text']
@@ -96,7 +97,7 @@ const TOOLS = [
       properties: {
         text: { type: 'string', description: 'Confirmed meal description' },
         slot: { type: 'string', enum: SLOTS, description: 'Optional meal slot; derived from time when omitted' },
-        date: { type: 'string', description: 'YYYY-MM-DD; defaults to today (UTC)' },
+        date: { type: 'string', description: 'YYYY-MM-DD; defaults to the user local date' },
         time: { type: 'string', description: 'Local time HH:MM' },
         portion: { type: 'number', description: 'Portion multiplier from 0.5 to 3' },
         note: { type: 'string', description: 'Optional note' },
@@ -108,12 +109,12 @@ const TOOLS = [
   },
   {
     name: 'get_meals',
-    description: 'READ-ONLY. Get meals for one date or a date range. Defaults to today (UTC).',
+    description: 'READ-ONLY. Get meals for one date or a date range. Defaults to the user local date.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        date: { type: 'string', description: 'YYYY-MM-DD (defaults to today)' },
+        date: { type: 'string', description: 'YYYY-MM-DD (defaults to the user local date)' },
         start_date: { type: 'string', description: 'Range start YYYY-MM-DD' },
         end_date: { type: 'string', description: 'Range end YYYY-MM-DD' }
       }
@@ -125,7 +126,7 @@ const TOOLS = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
-      properties: { date: { type: 'string', description: 'YYYY-MM-DD (defaults to today)' } }
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD (defaults to the user local date)' } }
     }
   },
   {
@@ -158,7 +159,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         kg: { type: 'number', description: 'Weight in kilograms' },
-        date: { type: 'string', description: 'YYYY-MM-DD; defaults to today (UTC)' },
+        date: { type: 'string', description: 'YYYY-MM-DD; defaults to the user local date' },
         confirm: { type: 'boolean', description: 'Must be true after the user agrees' },
         acknowledge_jump: { type: 'boolean', description: 'Set true only after the user confirms a >5 kg change' }
       },
@@ -230,28 +231,39 @@ function parseMeal(text: string, custom: CustomFood[], portion = 1) {
   };
 }
 
-function day(v?: string) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : new Date().toISOString().slice(0, 10); }
+function validTimezone(tz?: string) {
+  if (!tz) return 'UTC';
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date()); return tz; } catch (e) { return 'UTC'; }
+}
+
+/* The app stores the browser timezone in profiles.prefs.timezone. Fall back to
+   UTC only when the profile has never been opened or the zone is invalid. */
+function localNow(timezone?: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: validTimezone(timezone), year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find(p => p.type === t)?.value || '';
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    minutes: Number(get('hour')) * 60 + Number(get('minute'))
+  };
+}
+
+function day(v?: string, timezone?: string) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : localNow(timezone).date; }
 function badDate(v?: string) { return !!v && !/^\d{4}-\d{2}-\d{2}$/.test(String(v)); }
 
-function suggestedSlot(time?: string) {
-  let min: number;
-  if (/^\d{1,2}:\d{2}$/.test(String(time || ''))) {
-    const [h, m] = String(time).split(':').map(Number);
-    min = h * 60 + m;
-  } else {
-    const d = new Date();
-    min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  }
+function suggestedSlot(time?: string, timezone?: string) {
+  const min = minutes(time, timezone);
   return min < 300 ? 'Snack' : min < 660 ? 'Breakfast' : min < 900 ? 'Lunch' : min < 1080 ? 'Snack' : 'Dinner';
 }
 
-function minutes(time?: string) {
+function minutes(time?: string, timezone?: string) {
   if (/^\d{1,2}:\d{2}$/.test(String(time || ''))) {
     const [h, m] = String(time).split(':').map(Number);
     return h * 60 + m;
   }
-  const d = new Date();
-  return d.getUTCHours() * 60 + d.getUTCMinutes();
+  return localNow(timezone).minutes;
 }
 
 async function loadCustom(ctx: Auth) {
@@ -266,8 +278,8 @@ async function estimateMeal(ctx: Auth, args: any) {
   const out: any = {
     draft: true,
     text: String(args.text).trim(),
-    date: day(args.date),
-    slot: suggestedSlot(args.time),
+    date: day(args.date, ctx.timezone),
+    slot: suggestedSlot(args.time, ctx.timezone),
     ...parsed,
     needs_clarification: parsed.items.length === 0,
     question: parsed.items.length === 0
@@ -299,9 +311,9 @@ async function logMeal(ctx: Auth, args: any) {
     };
   }
 
-  const slot = SLOTS.includes(args.slot) ? args.slot : suggestedSlot(args.time);
-  const min = minutes(args.time);
-  const date = day(args.date);
+  const slot = SLOTS.includes(args.slot) ? args.slot : suggestedSlot(args.time, ctx.timezone);
+  const min = minutes(args.time, ctx.timezone);
+  const date = day(args.date, ctx.timezone);
   const id = 'm' + Date.now() + Math.floor(Math.random() * 1000);
   const text = String(args.text).trim();
   const { error } = await ctx.db.from('meals').insert({
@@ -324,14 +336,14 @@ async function getMeals(ctx: Auth, args: any) {
     .eq('user_id', ctx.userId).is('deleted_at', null);
   if (args.date) q = q.eq('date', args.date);
   else if (args.start_date && args.end_date) q = q.gte('date', args.start_date).lte('date', args.end_date);
-  else q = q.eq('date', day());
+  else q = q.eq('date', day(undefined, ctx.timezone));
   const { data, error } = await q.order('date', { ascending: true }).order('min', { ascending: true });
   if (error) throw error;
   return { meals: data || [] };
 }
 
 async function nutritionSummary(ctx: Auth, args: any) {
-  const date = day(args.date);
+  const date = day(args.date, ctx.timezone);
   const { data, error } = await ctx.db.from('meals').select('p,c,f')
     .eq('user_id', ctx.userId).eq('date', date).is('deleted_at', null);
   if (error) throw error;
@@ -375,7 +387,7 @@ async function logWeight(ctx: Auth, args: any) {
   const kg = Number(args.kg);
   if (!Number.isFinite(kg) || kg < 20 || kg > 400) return { ok: false, needs_clarification: true, question: 'That weight looks implausible. Please confirm the value in kilograms.' };
   if (badDate(args.date)) throw new Error('Date must be YYYY-MM-DD.');
-  const date = day(args.date);
+  const date = day(args.date, ctx.timezone);
 
   const { data: last } = await ctx.db.from('weights').select('date,kg')
     .eq('user_id', ctx.userId).is('deleted_at', null)
@@ -435,6 +447,15 @@ async function sha256Hex(input: string) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+async function withTimezone(base: Omit<Auth, 'timezone'>): Promise<Auth> {
+  try {
+    const { data } = await base.db.from('profiles').select('prefs').eq('user_id', base.userId).maybeSingle();
+    const tz = data?.prefs?.timezone;
+    if (typeof tz === 'string' && tz) return { ...base, timezone: validTimezone(tz) };
+  } catch (e) { /* profile may not exist yet */ }
+  return base;
+}
+
 async function authenticate(req: Request): Promise<Auth | null> {
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -451,7 +472,7 @@ async function authenticate(req: Request): Promise<Auth | null> {
       .select('user_id').eq('secret', keyParam).maybeSingle();
     if (!error && data) {
       admin.from('mcp_keys').update({ last_used_at: new Date().toISOString() }).eq('user_id', data.user_id).then(() => {}, () => {});
-      return { userId: data.user_id, db: admin, viaToken: true };
+      return withTimezone({ userId: data.user_id, db: admin, viaToken: true });
     }
   }
 
@@ -462,7 +483,7 @@ async function authenticate(req: Request): Promise<Auth | null> {
       .select('user_id').eq('secret', authHeader).maybeSingle();
     if (!error && data) {
       admin.from('mcp_keys').update({ last_used_at: new Date().toISOString() }).eq('user_id', data.user_id).then(() => {}, () => {});
-      return { userId: data.user_id, db: admin, viaToken: true };
+      return withTimezone({ userId: data.user_id, db: admin, viaToken: true });
     }
   }
 
@@ -473,7 +494,7 @@ async function authenticate(req: Request): Promise<Auth | null> {
       .select('id,user_id,revoked_at').eq('token_hash', hash).maybeSingle();
     if (error || !data || data.revoked_at) return null;
     admin.from('mcp_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', data.id).then(() => {}, () => {});
-    return { userId: data.user_id, db: admin, viaToken: true };
+    return withTimezone({ userId: data.user_id, db: admin, viaToken: true });
   }
 
   /* 4. Short-lived Supabase access token from the app session. */
@@ -482,7 +503,7 @@ async function authenticate(req: Request): Promise<Auth | null> {
   const userDb = anonKey
     ? createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${authHeader}` } }, auth: { persistSession: false } })
     : admin;
-  return { userId: data.user.id, db: userDb, viaToken: false };
+  return withTimezone({ userId: data.user.id, db: userDb, viaToken: false });
 }
 
 function rpcOk(id: any, result: unknown) { return { jsonrpc: '2.0', id, result }; }
@@ -505,7 +526,7 @@ async function handle(ctx: Auth, msg: any) {
       protocolVersion: SUPPORTED_VERSIONS.has(requested) ? requested : MCP_VERSION,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'NutriOS', version: '1.0.0' },
-      instructions: INSTRUCTIONS
+      instructions: INSTRUCTIONS + (ctx.timezone ? `\n- The user's profile timezone is ${ctx.timezone}. Default dates and times use this zone.` : '')
     });
   }
   if (method === 'notifications/initialized') return null;

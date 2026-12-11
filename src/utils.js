@@ -16,6 +16,7 @@ export function toast(msg) {
 
 export const today = () => new Date().toDateString();
 export const iso = d => d.toLocaleDateString('en-CA');
+export const todayISO = () => iso(new Date());
 export const ago = d => Math.round((new Date(iso(new Date()) + 'T00:00') - new Date(d + 'T00:00')) / 864e5);
 
 /* Valid UUID v4 even where crypto.randomUUID is unavailable (non-secure contexts). */

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 if (!existsSync(CHROME)) {
@@ -10,6 +10,7 @@ if (!existsSync(CHROME)) {
 
 let server = null;
 let URL = process.env.SMOKE_URL || '';
+let smokeOut = '';
 
 const errors = [];
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
@@ -21,8 +22,9 @@ const check = (cond, msg) => { if (!cond) throw new Error('CHECK FAILED: ' + msg
 
 try {
   if (!URL) {
-    await build({ logLevel: 'warn' });
-    server = await preview({ preview: { port: 4173, strictPort: false } });
+    smokeOut = 'dist-smoke';
+    await build({ mode: 'smoke', build: { outDir: smokeOut }, logLevel: 'warn' });
+    server = await preview({ build: { outDir: smokeOut }, preview: { port: 4173, strictPort: false } });
     URL = server.resolvedUrls?.local?.[0];
     if (!URL) throw new Error('Vite preview did not expose a local URL.');
   }
@@ -135,4 +137,5 @@ try {
 } finally {
   await browser.close();
   if (server) await server.close();
+  if (smokeOut) rmSync(smokeOut, { recursive: true, force: true });
 }
