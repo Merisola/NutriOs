@@ -436,9 +436,6 @@ async function sha256Hex(input: string) {
 }
 
 async function authenticate(req: Request): Promise<Auth | null> {
-  const raw = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  if (!raw) return null;
-
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -446,9 +443,32 @@ async function authenticate(req: Request): Promise<Auth | null> {
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-  /* Long-lived tokens generated in Settings. Only the hash is stored. */
-  if (raw.startsWith('nt_mcp_')) {
-    const hash = await sha256Hex(raw);
+  /* 1. ?key=<secret> query parameter (primary for personal URL) */
+  const reqUrl = new URL(req.url);
+  const keyParam = reqUrl.searchParams.get('key');
+  if (keyParam && keyParam.startsWith('nt_mcp_')) {
+    const { data, error } = await admin.from('mcp_keys')
+      .select('user_id').eq('secret', keyParam).maybeSingle();
+    if (!error && data) {
+      admin.from('mcp_keys').update({ last_used_at: new Date().toISOString() }).eq('user_id', data.user_id).then(() => {}, () => {});
+      return { userId: data.user_id, db: admin, viaToken: true };
+    }
+  }
+
+  /* 2. Authorization: Bearer <same secret> (fallback) */
+  const authHeader = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (authHeader && authHeader.startsWith('nt_mcp_')) {
+    const { data, error } = await admin.from('mcp_keys')
+      .select('user_id').eq('secret', authHeader).maybeSingle();
+    if (!error && data) {
+      admin.from('mcp_keys').update({ last_used_at: new Date().toISOString() }).eq('user_id', data.user_id).then(() => {}, () => {});
+      return { userId: data.user_id, db: admin, viaToken: true };
+    }
+  }
+
+  /* 3. Legacy long-lived tokens (nt_mcp_... stored as hash in mcp_tokens) */
+  if (authHeader.startsWith('nt_mcp_')) {
+    const hash = await sha256Hex(authHeader);
     const { data, error } = await admin.from('mcp_tokens')
       .select('id,user_id,revoked_at').eq('token_hash', hash).maybeSingle();
     if (error || !data || data.revoked_at) return null;
@@ -456,17 +476,24 @@ async function authenticate(req: Request): Promise<Auth | null> {
     return { userId: data.user_id, db: admin, viaToken: true };
   }
 
-  /* Short-lived Supabase access token from the app session. */
-  const { data, error } = await admin.auth.getUser(raw);
+  /* 4. Short-lived Supabase access token from the app session. */
+  const { data, error } = await admin.auth.getUser(authHeader);
   if (error || !data?.user) return null;
   const userDb = anonKey
-    ? createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${raw}` } }, auth: { persistSession: false } })
+    ? createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${authHeader}` } }, auth: { persistSession: false } })
     : admin;
   return { userId: data.user.id, db: userDb, viaToken: false };
 }
 
 function rpcOk(id: any, result: unknown) { return { jsonrpc: '2.0', id, result }; }
 function rpcErr(id: any, code: number, message: string) { return { jsonrpc: '2.0', id, error: { code, message } }; }
+
+function fail403(message: string) {
+  return new Response(JSON.stringify({ error: message }), {
+    status: 403,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
+}
 
 async function handle(ctx: Auth, msg: any) {
   const { id, method, params } = msg || {};
@@ -502,7 +529,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return fail('Method not allowed', 405);
 
   const ctx = await authenticate(req);
-  if (!ctx) return fail('Sign in required', 401);
+  if (!ctx) return fail403('Invalid or missing MCP key');
 
   let body: any;
   try { body = await req.json(); } catch (e) { return fail('Invalid JSON', 400); }

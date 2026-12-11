@@ -23,9 +23,9 @@ export const UI = {
   resetConfirm: false,
   resetTimer: 0,
   chefRecipe: null,
-  mcpTokens: null,
-  mcpNewToken: '',
-  mcpBusy: false
+  mcpKey: '',
+  mcpKeyBusy: false,
+  mcpToolsCache: null
 };
 
 const sid = () => uuid();

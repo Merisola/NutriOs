@@ -66,12 +66,12 @@ NutriOS exposes a remote MCP server at:
 https://<project-ref>.supabase.co/functions/v1/mcp
 ```
 
-1. Sign in to the app, open **Settings → AI connections**, and copy the MCP server URL.
-2. Give the connection a name and choose **Generate token**. The `nt_mcp_…` token is shown once; only its SHA-256 hash is stored.
-3. Add the URL and `Authorization: Bearer <token>` to your MCP client, or use **Copy config** for the `mcpServers` JSON shape.
-4. Revoke a token at any time in the same card. Revocation is immediate.
+1. Sign in to the app and open **Settings → MCP Server**. The card creates your personal key automatically on first open.
+2. Copy the read-only **personal MCP URL** (`…/functions/v1/mcp?key=nt_mcp_…`). The key is embedded, so clients that cannot set headers still work.
+3. Paste that URL into your AI client. Collapsible guides in the card cover Claude Desktop (Custom Connectors), Gemini CLI, and ChatGPT/OpenAI.
+4. Use **Test connection** to call `tools/list`, **Regenerate key** to invalidate the old URL immediately.
 
-The server also accepts a short-lived Supabase session token, but the long-lived connection token is the intended path for desktop AI clients.
+The server also accepts the same secret as `Authorization: Bearer <key>`, a legacy hashed `nt_mcp_…` token in `mcp_tokens`, or a short-lived Supabase session JWT. Auth failures return **403** without a `WWW-Authenticate` header so clients do not start OAuth discovery.
 
 Tools:
 
@@ -89,7 +89,7 @@ Tools:
 
 Safety rules are enforced in the server instructions and in the write tools themselves: the AI must not invent foods, portions, nutrition numbers, or dates; it must ask a short question when a request is ambiguous; and it must show a draft and get confirmation before writing. It never sends macros to `log_meal` — the server estimates them.
 
-Each token row lives in `public.mcp_tokens` with RLS scoped to the owner. Long-lived tokens are hashed, can be revoked, and record `last_used_at`. Requests are scoped to the token's user, and a token for one account cannot read another account's data.
+Your raw key lives in `public.mcp_keys` (one row per user, RLS owner-only, `last_used_at` tracked). It is shown again in the card but never written to the app store, `localStorage`, or export/import. Because query strings can appear in proxy/server logs, treat the URL as a secret and regenerate it if it leaks; the Bearer fallback avoids the query string on clients that support headers.
 
 ### Cloud verification checklist
 
@@ -118,7 +118,7 @@ Run this once real credentials exist:
 ### Data migration
 
 1. Open `legacy/NutriOS-export.html` where the old data lives.
-2. Settings → **Export backup**. The export deliberately strips the MCP token.
+2. Settings → **Export backup**. The export deliberately strips the MCP key.
 3. Open the new app → Settings → **Import backup**.
 4. Sign in. Local changes are queued and uploaded; remote data is only loaded after the queue drains.
 5. The app keeps timestamped copies under `nutrios.v2.backup.*`; it never deletes the local cache during migration.
@@ -127,7 +127,7 @@ Do not clear browser storage before exporting.
 
 ## What is not built yet
 
-- Using an external third-party MCP server from inside the app (Settings keeps those advanced client settings, but `MCP.ask` is still a stub). The app acting as an MCP server is built.
+- Using an external third-party MCP server from inside the app (`MCP.ask` is still a stub; the old advanced client card was removed from Settings). The app acting as an MCP server is built.
 - Displaying remotely stored meal photos after reload (the private path is saved; signed-URL rendering is deferred).
 - Real-time sync. Replaced and deleted uploads are removed best-effort, but there is no background job that sweeps abandoned photos.
 - A server-side rate limit on MCP tool calls beyond the token scoping and daily AI quota.
@@ -145,11 +145,11 @@ src/render.js              all rendering and innerHTML templates
 src/actions.js             user actions
 src/events.js              delegated click/change/input/keydown wiring
 src/ai.js                  Edge Function calls, photo upload, external MCP stub
-src/mcp.js                 MCP connection tokens and client config
+src/mcp.js                 personal MCP key, URL, test call, client config
 src/supabase.js            optional client
 src/sync.js                persisted queue, conflict handling, remote load
 src/styles.css             legacy styles
-supabase/migrations/       schema, RLS, triggers, storage policies, quota RPC, MCP tokens
+supabase/migrations/       schema, RLS, triggers, storage policies, quota RPC, MCP keys
 supabase/functions/        claude-helper, claude-vision, and the MCP server
 legacy/                    untouched single-file backup + export copy
 ```

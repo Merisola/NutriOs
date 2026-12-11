@@ -1,8 +1,13 @@
 project_id = "zhxohuenihidtqsbzprc"
 
 [auth]
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173/**"]
+site_url = "https://nutri-os-one.vercel.app"
+additional_redirect_urls = [
+  "https://nutri-os-one.vercel.app",
+  "https://nutri-os-one.vercel.app/**",
+  "http://localhost:5173",
+  "http://localhost:5173/**"
+]
 
 # The functions verify the user's bearer token themselves; keep platform JWT checks on as well.
 [functions.claude-helper]

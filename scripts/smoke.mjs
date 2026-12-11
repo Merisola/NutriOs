@@ -75,17 +75,21 @@ try {
   await page.waitForTimeout(100);
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('nutrios.v2')).goals.p === 120), 'protein goal saves');
 
+  // MCP card renders (signed-out state shows sign-in prompt).
+  await page.waitForTimeout(100);
+  const mcpCard = page.locator('#mcpBox');
+  check(await mcpCard.isVisible(), 'MCP card is visible');
+  const mcpText = await mcpCard.innerText();
+  check(mcpText.includes('MCP Server'), 'MCP card renders');
+  check(mcpText.includes('Sign in required') || mcpText.includes('Add Supabase'), 'MCP card shows correct state');
+
   // Reload, confirm persistence.
   await page.reload({ waitUntil: 'networkidle' });
   check(await page.locator('#mealList .meal').count() === 1, 'meal survives reload');
   check(await page.evaluate(() => document.body.classList.contains('dark')), 'dark mode survives reload');
 
-  // Export download works. Enter an MCP token first to prove import preserves it.
+  // Export download works.
   await page.evaluate(() => document.querySelector('[data-click=navigate][data-arg=settings]').click());
-  await page.locator('#mcpTok').fill('smoke-secret-token');
-  await page.locator('[data-click=saveMcp]').click();
-  await page.waitForTimeout(100);
-  check(await page.locator('#mcpTok').inputValue() === 'smoke-secret-token', 'MCP token saved in memory');
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 4000 }).catch(() => null),
     page.locator('[data-click=exportData]').click()
@@ -93,17 +97,16 @@ try {
   check(!!download, 'export triggers a download');
   if (download) {
     const exported = readFileSync(await download.path(), 'utf8');
-    check(!exported.includes('smoke-secret-token'), 'export omits the MCP token');
+    check(!exported.includes('nt_mcp_'), 'export omits the MCP key');
   }
 
-  // Import restores the backup, keeps the token, and drops stale queued writes.
+  // Import restores the backup and drops stale queued writes.
   const path = download ? await download.path() : null;
   if (path) {
     await page.evaluate(() => localStorage.setItem('nutrios.queue', JSON.stringify([{ table: 'meals', type: 'upsert', data: { id: 'stale' } }])));
     await page.locator('#importFile').setInputFiles(path);
     await page.waitForTimeout(300);
     check(await page.locator('#mealList .meal').count() === 1, 'import restores backup');
-    check(await page.locator('#mcpTok').inputValue() === 'smoke-secret-token', 'import preserves the current MCP token');
     check(await page.evaluate(() => localStorage.getItem('nutrios.queue')) === '[]', 'import clears the pending queue');
   }
 

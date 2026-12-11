@@ -17,7 +17,7 @@
 - `src/data.js`: food DB, recipes, themes, vitamins, constants.
 - `src/sync.js`: persisted write queue, diffing, conflict handling, remote load, auth entry points.
 - `src/ai.js`: Edge Function calls, photo upload, external MCP client stub.
-- `src/mcp.js`: MCP server URL, connection-token create/list/revoke, client config JSON.
+- `src/mcp.js`: personal MCP key ensure/regenerate/test, personal URL, client config JSON. The raw key lives only in `UI.mcpKey` and `public.mcp_keys`; never in `store.S`, `localStorage`, or export/import.
 - `src/supabase.js`: optional Supabase client and `supabaseUrl` (`null` when env vars are absent).
 
 ## State & rendering
@@ -37,7 +37,7 @@
 
 ## Persistence & sync
 - Local key: `nutrios.v2`. Queue key: `nutrios.queue`. Export/import is the migration path between localStorage origins.
-- Export strips the MCP token; import restores the token currently in memory. Never clear the local copy after an upload.
+- Export strips the MCP key; import never restores one. Never clear the local copy after an upload.
 - `sync.js` snapshots local state, diffs it, and persists operations (including soft deletes) in the queue. Queue items survive reloads and are tagged with the account that created them.
 - Writes carry `updated_at`. The database trigger rejects older values with `40001`; the client merges and retries once.
 - Deletions are soft (`deleted_at`) so an old device cannot resurrect removed rows. **Reset all data** clears the queue and soft-deletes all synced rows before uploading the fresh seed.
@@ -52,10 +52,11 @@
 - `ai_usage` has RLS with no user policies and is revoked from `anon`/`authenticated`; only the service role can execute the RPC.
 - AI paths require a signed-in Supabase session. `runAudit()` stays local and must work without AI or network.
 - `window.claude` exists only when the page runs inside Claude. Preserve the fallbacks in `askHelper()`, `analyzePhotoAI()`, and `chef()`.
-- The app is an MCP **server** at `supabase/functions/mcp`. It must keep `verify_jwt = false` in `supabase/config.toml` because it authenticates itself and long-lived `nt_mcp_…` tokens are not JWTs.
-- MCP tokens are created in Settings, shown once, and stored only as a SHA-256 hash in `public.mcp_tokens` (RLS owner-scoped). The function uses the service role after checking the token/user and scopes every query to that user. Never log or persist raw tokens.
+- The app is an MCP **server** at `supabase/functions/mcp`. It must keep `verify_jwt = false` in `supabase/config.toml` because it authenticates itself and `nt_mcp_…` keys are not JWTs.
+- Auth order: `?key=<secret>` (primary, personal URL), `Authorization: Bearer <same secret>`, legacy hashed `nt_mcp_…` tokens in `public.mcp_tokens` (Bearer), then short-lived Supabase session JWT. Auth failures return **403 with no `WWW-Authenticate`** so clients do not start OAuth discovery. `GET` is 405; `OPTIONS` is 200.
+- The personal key is auto-created on first Settings open into `public.mcp_keys` (`user_id` PK, `secret` unique, `created_at`, `last_used_at`; RLS owner-only). Regenerate replaces the secret, instantly invalidating the old URL. The card shows the URL again, so the raw key must stay in that table — never log it.
 - MCP tools are draft-first: `estimate_meal` is read-only, `log_meal`/`log_weight` require `confirm:true`, unknown foods need `confirm_unknown:true`, and large weight jumps need `acknowledge_jump:true`. The server never trusts client-supplied macros; it recomputes them from the food table mirrored in `supabase/functions/mcp/index.ts`, which must be updated whenever `src/data.js` changes.
-- The separate "external MCP server (advanced)" settings in the app are still a stub: `MCP.ask` throws `not_implemented`. Do not confuse that client path with the live server.
+- The separate "external MCP server (advanced)" client card was removed. `MCP.ask` remains a stub that throws `not_implemented`; do not confuse that client path with the live server.
 - UI copy must stay non-judgmental and "not medical advice". Fasting mode (`S.fast`) must keep suggestions vegan-only, and Ethiopian foods remain core.
 
 ## UI quirks

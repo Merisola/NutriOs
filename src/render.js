@@ -274,40 +274,99 @@ function inp(l, k, t, x = '') {
 }
 
 export function mcpUI() {
-  const M = store.S.mcp, a = M.allow || {}, set = document.activeElement;
   const box = $('mcpBox');
   if (!box) return;
+  const set = document.activeElement;
   if (box.contains(set) && set.matches('input[type=text],input[type=url],input[type=password]')) return;
 
-  const url = mcpEndpoint();
   const signedIn = !!store.auth.user;
-  const when = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const baseUrl = mcpEndpoint();
+  const personalUrl = UI.mcpKey ? baseUrl + '?key=' + encodeURIComponent(UI.mcpKey) : '';
+  const toolCount = UI.mcpToolsCache ? UI.mcpToolsCache.length : 9;
 
-  let server;
+  let content;
   if (!hasSupabase) {
-    server = '<p class="muted" style="font-size:12px">Add Supabase environment variables to enable AI connections.</p>';
+    content = '<div class="cardhead"><h2>MCP Server</h2><span class="tag">Off</span></div>' +
+      '<p class="muted" style="font-size:12px">Add Supabase environment variables to enable the MCP server.</p>';
   } else if (!signedIn) {
-    server = '<p class="muted" style="font-size:12px">Sign in above to generate a connection token for an AI client.</p>';
+    content = '<div class="cardhead"><h2>MCP Server</h2><span class="tag">Sign in required</span></div>' +
+      '<p class="muted" style="font-size:12px">Sign in above to generate your personal MCP URL and test the connection.</p>';
   } else {
-    const rows = UI.mcpTokens === null
-      ? '<div class="muted" style="font-size:11px">Loading connection tokens…</div>'
-      : UI.mcpTokens.length
-        ? UI.mcpTokens.map(t => `<div class="planrow"><span>${esc(t.name)} · <code>${esc(t.prefix)}</code><br><small class="muted">${t.revoked_at ? 'Revoked' : t.last_used_at ? 'Last used ' + when(t.last_used_at) : 'Never used'} · added ${when(t.created_at)}</small></span>${t.revoked_at ? '' : `<button class="link" data-click="revokeMcpToken" data-arg="${esc(t.id)}">Revoke</button>`}</div>`).join('')
-        : '<div class="muted" style="font-size:11px">No connection tokens yet.</div>';
-    server = `<p class="muted" style="font-size:12px;margin-top:0">Point an MCP client at this URL. It can read your data and, after you confirm a draft, log meals and weights.</p>
-<div class="fld"><label>MCP server URL</label><div class="addrow"><input id="mcpServerUrl" type="text" value="${esc(url)}" readonly><button class="btn ghost" data-click="copyText" data-arg="${esc(url)}">Copy</button></div></div>
-<div class="fld"><label>Connection name</label><div class="addrow"><input id="mcpTokenName" type="text" placeholder="e.g. Claude Desktop"><button class="btn" data-click="createMcpToken">Generate token</button></div></div>
-${UI.mcpNewToken ? `<div class="fld"><label>New token — copy it now, it will not be shown again</label><div class="addrow"><input id="mcpNewTok" type="text" value="${esc(UI.mcpNewToken)}" readonly><button class="btn ghost" data-click="copyMcpConfig">Copy config</button></div></div>` : ''}
-<div class="eyebrow" style="margin:16px 0 8px">CONNECTED AI CLIENTS <button class="link" data-click="refreshMcpTokens">refresh</button></div>${rows}`;
+    const status = UI.mcpKeyBusy ? 'Preparing…' : (UI.mcpKey ? 'Ready' : 'Off');
+    const statusTag = UI.mcpKeyBusy ? 'tag' : (UI.mcpKey ? 'tag ok' : 'tag warn');
+    const testResult = UI.mcpToolsCache !== null && !UI.mcpKeyBusy
+      ? '<div class="muted" style="font-size:11px;margin-top:6px">' + (UI.mcpToolsCache.length > 0 ? '✅ Connected — ' + toolCount + ' tools available' : '❌ Test failed') + '</div>'
+      : '';
+
+    const keyHidden = UI.mcpKey ? '' : ' style="display:none"';
+    const btnDisabled = (UI.mcpKeyBusy || !UI.mcpKey) ? ' disabled' : '';
+
+    let toolsHtml;
+    if (UI.mcpToolsCache && UI.mcpToolsCache.length) {
+      toolsHtml = UI.mcpToolsCache.map(t => '<div style="margin:4px 0"><code>' + esc(t.name) + '</code> — ' + esc(t.description || '') + (t.annotations?.readOnlyHint ? ' (read-only)' : '') + '</div>').join('');
+    } else {
+      toolsHtml = '<div>estimate_meal (read-only) — Draft a meal, recognize foods, show rough macros.</div>' +
+        '<div>log_meal (write) — Confirm a draft to log; server computes macros.</div>' +
+        '<div>get_meals (read-only) — Meals for a date or range.</div>' +
+        '<div>get_nutrition_summary (read-only) — Daily totals, goals, remaining.</div>' +
+        '<div>search_foods (read-only) — Built-in + custom foods.</div>' +
+        '<div>get_weight_history (read-only) — Recent weights.</div>' +
+        '<div>log_weight (write) — Confirm weight; guards on implausible values and &gt;5 kg jumps.</div>' +
+        '<div>get_kitchen (read-only) — Pantry, plan, shopping, recipes.</div>' +
+        '<div>get_user_preferences (read-only) — Goals, theme, preferences, fasting mode.</div>';
+    }
+
+    content = '<div class="cardhead"><h2>MCP Server</h2><span class="' + statusTag + '">' + status + '</span></div>' +
+      '<div class="fld"><label>Your personal MCP URL</label><div class="addrow"><input id="mcpPersonalUrl" type="text" value="' + esc(personalUrl) + '" readonly' + keyHidden + '><button class="btn ghost" data-click="copyMcpUrl"' + keyHidden + '>Copy</button></div></div>' +
+      (!UI.mcpKey && !UI.mcpKeyBusy ? '<p class="muted" style="font-size:12px;margin-top:0">Your key will be generated automatically.</p>' : '') +
+      (UI.mcpKeyBusy ? '<div class="muted" style="font-size:11px;margin-top:6px">Generating key…</div>' : '') +
+      testResult +
+      '<div class="addrow" style="margin-top:8px"><button class="btn secondary" data-click="regenerateMcpKey"' + btnDisabled + '>Regenerate key</button><button class="btn" data-click="testMcpConnection"' + btnDisabled + '>Test connection</button></div>' +
+      '<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Claude Desktop setup</summary>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px;line-height:1.5">' +
+      '<b>Do not edit <code>claude_desktop_config.json</code></b> — that file is for local stdio servers only.<br>' +
+      '<b>Remote servers use Custom Connectors</b> (Settings → Customize → Connectors → + Add → Add custom connector).' +
+      '<ol style="margin:8px 0 0 1.2em;padding:0">' +
+      '<li>Open <b>Customize → Connectors</b> in Claude Desktop (or <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai/settings/connectors</a>).</li>' +
+      '<li>Click <b>+ Add</b> → <b>Add custom connector</b>.</li>' +
+      '<li>Name it (e.g. "NutriOS") and paste your personal MCP URL above.</li>' +
+      '<li>Under <b>Authentication</b>, choose <b>No sign in</b> (the key is in the URL).</li>' +
+      '<li>Click <b>Add</b>, then enable it from the <b>+</b> menu in a chat.</li>' +
+      '</ol>' +
+      'Free plan allows one custom connector. The server is called from Anthropic\'s cloud, so it must be a public HTTPS URL.' +
+      '</div></details>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Gemini CLI setup</summary>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px;line-height:1.5">' +
+      'The key is already in the URL, so no header is needed.' +
+      '<pre style="background:#111;color:#0f0;padding:8px;border-radius:4px;overflow:auto;margin:8px 0;font-size:11px"><code>gemini mcp add --scope user --transport http nutrios "' + esc(personalUrl) + '"</code></pre>' +
+      'Or in <code>~/.gemini/settings.json</code>:' +
+      '<pre style="background:#111;color:#0f0;padding:8px;border-radius:4px;overflow:auto;margin:8px 0;font-size:11px"><code>{' +
+      '\n  "mcpServers": {' +
+      '\n    "nutrios": { "httpUrl": "' + esc(personalUrl) + '" }' +
+      '\n  }' +
+      '\n}</code></pre>' +
+      'Run <code>gemini</code>, then <code>/mcp</code> to verify.' +
+      '</div></details>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">ChatGPT / OpenAI setup</summary>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px;line-height:1.5">' +
+      '<b>ChatGPT web (chatgpt.com/plugins)</b> — Add as a plugin:' +
+      '<ol style="margin:8px 0 0 1.2em;padding:0">' +
+      '<li>Open <b>Plugins</b> → <b>+</b> → <b>Add custom MCP server</b>.</li>' +
+      '<li>Paste your personal MCP URL. Choose <b>No authentication</b>.</li>' +
+      '<li>Create and install the plugin. Use <code>@NutriOS</code> in chat.</li>' +
+      '</ol>' +
+      '<b>OpenAI API</b> — Use the Bearer header fallback with the same key:' +
+      '<pre style="background:#111;color:#0f0;padding:8px;border-radius:4px;overflow:auto;margin:8px 0;font-size:11px"><code>Authorization: Bearer ' + esc(UI.mcpKey) + '</code></pre>' +
+      'Note: ChatGPT has no static-header field, so the query key is what makes it work on the web. Full MCP (including write tools) requires Business/Enterprise workspace; Pro gets read/fetch only.' +
+      '</div></details>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Available tools (' + toolCount + ')</summary>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px;line-height:1.5">' +
+      toolsHtml +
+      '<p style="margin-top:8px">All write tools require <code>confirm:true</code>. Unknown foods need <code>confirm_unknown:true</code>. Weight jumps &gt;5 kg need <code>acknowledge_jump:true</code>. The server never trusts client-supplied macros.</p>' +
+      '</details>';
   }
 
-  box.innerHTML = `<div class="cardhead"><h2>AI connections</h2><span class="tag">${signedIn ? 'MCP server' : 'Off'}</span></div>
-${server}
-<div class="eyebrow" style="margin:18px 0 8px">EXTERNAL MCP SERVER (ADVANCED)</div>
-<div class="fld"><label>Connection name</label><input type="text" id="mcpName" value="${esc(M.name)}"></div><div class="fld"><label>Server URL</label><input type="url" id="mcpUrl" value="${esc(M.url)}" placeholder="https://your-server/mcp"></div><div class="fld"><label>Access token (not stored after reload)</label><input type="password" id="mcpTok" value="${esc(M.token || '')}"></div>
-<p><b>What it can view and change</b></p><div class="pills">${Object.entries(PERM).map(([k, n]) => `<label class="pill"><input type="checkbox" data-perm="${k}" ${a[k] === false ? '' : 'checked'}> ${n}</label>`).join('')}</div>
-<p><label><input type="checkbox" id="mcpAsk" ${M.ask === false ? '' : 'checked'}> Ask me before it changes anything</label></p><p><label><input type="checkbox" id="mcpOn" ${M.enabled ? 'checked' : ''}> Turn on MCP assistant</label></p>
-<button class="btn" data-click="saveMcp">Save</button> <button class="btn ghost" data-click="testMcp">Test connection</button> <button class="btn ghost" data-click="disconnectMcp">Disconnect</button>`;
+  box.innerHTML = content;
 }
 
 function renderAccount() {

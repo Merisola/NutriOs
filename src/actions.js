@@ -8,7 +8,11 @@ import { render, setTitle, sizes, pickers, mEst, mcpUI } from './render.js';
 import { askHelperAI, analyzePhotoAI, suggestRecipeAI, deletePhoto, MCP } from './ai.js';
 import { hasSupabase } from './supabase.js';
 import {
-  createMcpToken as createMcpTokenRemote, listMcpTokens, revokeMcpToken as revokeMcpTokenRemote, mcpConfig
+  ensureMcpKey as ensureMcpKeyRemote,
+  regenerateMcpKey as regenerateMcpKeyRemote,
+  testMcpConnection as testMcpConnectionRemote,
+  personalMcpUrl,
+  mcpConfig
 } from './mcp.js';
 import { sendMagicLinkNow, signOutNow, syncNow as syncNowRemote, clearQueue, clearRemoteData } from './sync.js';
 
@@ -22,7 +26,7 @@ export function navigate(page) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === tab));
   setTitle(titles[page]);
   window.scrollTo(0, 0);
-  if (page === 'settings') refreshMcpTokens();
+  if (page === 'settings') ensureMcpKeyOnSettings();
 }
 
 export function setSlot(x) { UI.curSlot = x; render(); }
@@ -489,42 +493,53 @@ export function importData(input) {
   rd.readAsText(f);
 }
 
-/* ---- MCP ---- */
-export function saveMcp() {
-  const allow = {};
-  document.querySelectorAll('[data-perm]').forEach(c => allow[c.dataset.perm] = c.checked);
-  store.S.mcp = { ...store.S.mcp, name: $('mcpName').value.trim(), url: $('mcpUrl').value.trim(), token: $('mcpTok').value, allow, ask: $('mcpAsk').checked, enabled: $('mcpOn').checked };
-  document.activeElement?.blur();
-  save(); render(); toast('MCP settings saved.');
-}
-export function testMcp() { toast('No backend yet, so there is nothing to test.'); }
-export function disconnectMcp() { chg('mcp', seed().mcp); }
-
-/* ---- AI connections (MCP server) ---- */
-export async function refreshMcpTokens() {
-  if (!hasSupabase || !store.auth.user) { UI.mcpTokens = []; mcpUI(); return; }
-  const r = await listMcpTokens();
-  UI.mcpTokens = r.tokens || [];
+/* ---- MCP Server ---- */
+export async function ensureMcpKeyOnSettings() {
+  if (!hasSupabase || !store.auth.user) { UI.mcpKey = ''; UI.mcpToolsCache = null; mcpUI(); return; }
+  if (UI.mcpKey) { mcpUI(); return; }
+  UI.mcpKeyBusy = true;
+  mcpUI();
+  const r = await ensureMcpKeyRemote();
+  UI.mcpKeyBusy = false;
+  if (r.error) { toast(r.error); UI.mcpKey = ''; mcpUI(); return; }
+  UI.mcpKey = r.key;
   mcpUI();
 }
 
-export async function createMcpToken() {
-  if (UI.mcpBusy) return;
-  UI.mcpBusy = true;
-  const name = $('mcpTokenName')?.value.trim() || 'AI client';
-  const r = await createMcpTokenRemote(name);
-  UI.mcpBusy = false;
+export async function regenerateMcpKey() {
+  if (UI.mcpKeyBusy) return;
+  UI.mcpKeyBusy = true;
+  UI.mcpToolsCache = null;
+  mcpUI();
+  const r = await regenerateMcpKeyRemote();
+  UI.mcpKeyBusy = false;
   if (r.error) { toast(r.error); return; }
-  UI.mcpNewToken = r.token;
-  toast('Token created. Copy it now — it will not be shown again.');
-  await refreshMcpTokens();
+  UI.mcpKey = r.key;
+  toast('Key regenerated. Old URL is invalid. Copy the new one.');
+  mcpUI();
 }
 
-export async function revokeMcpToken(id) {
-  const r = await revokeMcpTokenRemote(id);
-  if (r.error) { toast(r.error); return; }
-  toast('Token revoked.');
-  await refreshMcpTokens();
+export async function testMcpConnection() {
+  if (UI.mcpKeyBusy || !UI.mcpKey) return;
+  UI.mcpKeyBusy = true;
+  UI.mcpToolsCache = null;
+  mcpUI();
+  const r = await testMcpConnectionRemote(UI.mcpKey);
+  UI.mcpKeyBusy = false;
+  if (r.error) { toast('Test failed: ' + r.error); UI.mcpToolsCache = []; }
+  else { toast('Connected — ' + r.toolCount + ' tools available'); UI.mcpToolsCache = r.tools || []; }
+  mcpUI();
+}
+
+export async function copyMcpUrl() {
+  if (!UI.mcpKey) { toast('No key generated yet.'); return; }
+  const url = personalMcpUrl(UI.mcpKey);
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Copied.');
+  } catch (e) {
+    toast('Copy failed. Select the URL and copy it manually.');
+  }
 }
 
 export async function copyText(text) {
@@ -534,11 +549,6 @@ export async function copyText(text) {
   } catch (e) {
     toast('Copy failed. Select the text and copy it manually.');
   }
-}
-
-export async function copyMcpConfig() {
-  if (!UI.mcpNewToken) { toast('Generate a token first.'); return; }
-  copyText(mcpConfig(UI.mcpNewToken));
 }
 
 /* ---- auth / sync ---- */
@@ -554,8 +564,8 @@ export async function sendMagicLink() {
 }
 export async function signOut() {
   await signOutNow();
-  UI.mcpNewToken = '';
-  UI.mcpTokens = [];
+  UI.mcpKey = '';
+  UI.mcpToolsCache = null;
   render();
 }
 export async function syncNow() {

@@ -1,4 +1,4 @@
-import { store, seed, persist, QUEUE_KEY, KEY } from './state.js';
+import { store, UI, seed, persist, QUEUE_KEY, KEY } from './state.js';
 import { supabase, hasSupabase, getSession } from './supabase.js';
 import { render } from './render.js';
 import { iso, today, uuid } from './utils.js';
@@ -414,7 +414,9 @@ export async function initSync() {
     render();
   }
   supabase.auth.onAuthStateChange(async (_event, s) => {
+    const prev = store.auth.user?.id;
     store.auth = { session: s, user: s?.user || null };
+    if (s?.user?.id !== prev) { UI.mcpKey = ''; UI.mcpToolsCache = null; }
     if (s?.user) {
       queueChanges();
       await syncFromRemote();
